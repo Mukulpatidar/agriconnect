@@ -1,5 +1,11 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080'
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080'
 export const TOKEN_STORAGE_KEY = 'agriconnect.jwt'
+
+export function resolveAssetUrl(url) {
+  if (!url) return ''
+  if (/^(https?:|data:|blob:)/i.test(url)) return url
+  return `${API_BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`
+}
 
 export class ApiError extends Error {
   constructor(message, status) {
@@ -60,6 +66,55 @@ const client = {
   },
   delete(path) {
     return request(path, { method: 'DELETE' })
+  },
+  upload(path, file, onProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest()
+      xhr.open('POST', `${API_BASE_URL}${path}`)
+      const token = localStorage.getItem(TOKEN_STORAGE_KEY)
+      if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+      if (onProgress && xhr.upload) {
+        xhr.upload.onprogress = event => {
+          if (event.lengthComputable) {
+            onProgress(Math.round((event.loaded / event.total) * 100))
+          }
+        }
+      }
+      xhr.onload = () => {
+        if (xhr.status === 401) {
+          expireSession()
+        }
+        const text = xhr.responseText || ''
+        if (xhr.status >= 200 && xhr.status < 300) {
+          if (xhr.status === 204 || !text) {
+            resolve(null)
+            return
+          }
+          try {
+            resolve(JSON.parse(text))
+          } catch {
+            resolve(null)
+          }
+          return
+        }
+        let message = text || `Request failed (${xhr.status})`
+        if (text) {
+          try {
+            const body = JSON.parse(text)
+            message = body.message || body.error || body.detail || body.title || message
+          } catch {
+            message = text
+          }
+        }
+        reject(new ApiError(message, xhr.status))
+      }
+      xhr.onerror = () => {
+        reject(new ApiError('Network error during upload. Please try again.', 0))
+      }
+      const formData = new FormData()
+      formData.append('file', file)
+      xhr.send(formData)
+    })
   }
 }
 

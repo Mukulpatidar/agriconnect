@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { CalendarDays, MapPin, Search, Wheat } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import client from '../api/client.js'
+import client, { resolveAssetUrl } from '../api/client.js'
 import ContactActions from './ContactActions.jsx'
+import PhotoGallery from './PhotoGallery.jsx'
 import { EmptyState, formatStatus, SkeletonGrid, StatusBadge, notifyToast } from '../ui/DesignSystem.jsx'
 
 const COPY = {
@@ -321,6 +322,22 @@ export default function MarketplacePage({ kind, lang, user }) {
             <button type="submit" disabled={saving}>{saving ? copy.working : copy.save}</button>
             <button type="button" className="secondary-button" onClick={() => { setFormOpen(false); setFormError('') }}>{copy.cancel}</button>
           </div>
+          {editing && (
+            <PhotoGallery
+              kind={listingMode ? 'listings' : 'requirements'}
+              recordId={editing.id}
+              photos={editing.photos || []}
+              canEdit={true}
+              lang={lang}
+              onChange={nextPhotos => {
+                setEditing(prev => prev ? { ...prev, photos: nextPhotos } : prev)
+                setResult(prev => ({
+                  ...prev,
+                  content: (prev?.content || []).map(row => row.id === editing.id ? { ...row, photos: nextPhotos } : row)
+                }))
+              }}
+            />
+          )}
         </form>
       )}
 
@@ -332,6 +349,13 @@ export default function MarketplacePage({ kind, lang, user }) {
         <div className="grid">
           {records.map(item => (
             <article className="card marketplace-card" key={item.id}>
+              {item.photos?.length > 0 && (
+                <div className="market-card-thumb" onClick={() => openDetails(item)} role="button" tabIndex={0}
+                  onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') openDetails(item) }}>
+                  <img src={resolveAssetUrl(item.photos[0].photoUrl)} alt={item[cropField]} loading="lazy" />
+                  {item.photos.length > 1 && <span className="market-card-thumb-count">+{item.photos.length - 1}</span>}
+                </div>
+              )}
               <div className="marketplace-card-heading">
                 <h3>{item[cropField]}</h3><StatusBadge value={item.status} lang={lang} />
               </div>

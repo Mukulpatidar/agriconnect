@@ -27,6 +27,9 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the local .env file}
       JWT_EXPIRY_MS: ${JWT_EXPIRY_MS:-86400000}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
+      UPLOAD_DIR: ${UPLOAD_DIR:-/app/uploads}
+    volumes:
+      - uploads-data:/app/uploads
     ports: ["8080:8080"]
   frontend:
     build:
@@ -39,3 +42,4 @@ services:
     ports: ["5173:80"]
 volumes:
   mysql-data:
+  uploads-data:

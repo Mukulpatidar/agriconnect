@@ -33,18 +33,23 @@ public final class Dtos {
    @PositiveOrZero BigDecimal expectedPricePerQuintal,String qualityNotes,
    @DecimalMin("0") @DecimalMax("100") BigDecimal moisturePercent,@NotBlank String district,
    String village,LocalDate availableFrom,ListingStatus status){}
+ public record PhotoResponse(Long id,String photoUrl){
+   public static PhotoResponse from(ListingPhoto p){return new PhotoResponse(p.getId(),p.getPhotoUrl());}
+   public static PhotoResponse from(RequirementPhoto p){return new PhotoResponse(p.getId(),p.getPhotoUrl());}}
  public record ListingResponse(Long id,Long farmerId,String farmerName,String cropName,BigDecimal quantityQuintals,
    BigDecimal expectedPricePerQuintal,String qualityNotes,BigDecimal moisturePercent,String district,String village,
-   LocalDate availableFrom,ListingStatus status){
-   public static ListingResponse from(CropListing l){return new ListingResponse(l.getId(),l.getFarmer().getId(),l.getFarmer().getName(),l.getCropName(),l.getQuantityQuintals(),l.getExpectedPricePerQuintal(),l.getQualityNotes(),l.getMoisturePercent(),l.getDistrict(),l.getVillage(),l.getAvailableFrom(),l.getStatus());}}
+   LocalDate availableFrom,ListingStatus status,List<PhotoResponse> photos){
+   public static ListingResponse from(CropListing l){return from(l,List.of());}
+   public static ListingResponse from(CropListing l,List<PhotoResponse> photos){return new ListingResponse(l.getId(),l.getFarmer().getId(),l.getFarmer().getName(),l.getCropName(),l.getQuantityQuintals(),l.getExpectedPricePerQuintal(),l.getQualityNotes(),l.getMoisturePercent(),l.getDistrict(),l.getVillage(),l.getAvailableFrom(),l.getStatus(),photos==null?List.of():photos);}}
  public record RequirementRequest(@NotBlank String cropName,@Positive BigDecimal requiredQuantityQuintals,
    @PositiveOrZero BigDecimal targetPricePerQuintal,String qualityNotes,
    @DecimalMin("0") @DecimalMax("100") BigDecimal maxMoisturePercent,@NotBlank String deliveryDistrict,
    LocalDate requiredBy,RequirementStatus status){}
  public record RequirementResponse(Long id,Long buyerId,String buyerName,String cropName,BigDecimal requiredQuantityQuintals,
    BigDecimal targetPricePerQuintal,String qualityNotes,BigDecimal maxMoisturePercent,String deliveryDistrict,
-   LocalDate requiredBy,RequirementStatus status){
-   public static RequirementResponse from(BuyerRequirement r){return new RequirementResponse(r.getId(),r.getBuyer().getId(),r.getBuyer().getName(),r.getCropName(),r.getRequiredQuantityQuintals(),r.getTargetPricePerQuintal(),r.getQualityNotes(),r.getMaxMoisturePercent(),r.getDeliveryDistrict(),r.getRequiredBy(),r.getStatus());}}
+   LocalDate requiredBy,RequirementStatus status,List<PhotoResponse> photos){
+   public static RequirementResponse from(BuyerRequirement r){return from(r,List.of());}
+   public static RequirementResponse from(BuyerRequirement r,List<PhotoResponse> photos){return new RequirementResponse(r.getId(),r.getBuyer().getId(),r.getBuyer().getName(),r.getCropName(),r.getRequiredQuantityQuintals(),r.getTargetPricePerQuintal(),r.getQualityNotes(),r.getMaxMoisturePercent(),r.getDeliveryDistrict(),r.getRequiredBy(),r.getStatus(),photos==null?List.of():photos);}}
  public record MandiPriceResponse(Long id,String cropName,String mandiName,String district,String state,LocalDate priceDate,
    BigDecimal minPricePerQuintal,BigDecimal maxPricePerQuintal,BigDecimal modalPricePerQuintal,String source){
    public static MandiPriceResponse from(MandiPrice m){return new MandiPriceResponse(m.getId(),m.getCropName(),m.getMandiName(),m.getDistrict(),m.getState(),m.getPriceDate(),m.getMinPricePerQuintal(),m.getMaxPricePerQuintal(),m.getModalPricePerQuintal(),m.getSource());}}

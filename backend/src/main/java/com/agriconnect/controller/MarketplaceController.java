@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import org.springframework.data.domain.*;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import java.math.BigDecimal;
 import java.util.List;
 @RestController @RequestMapping("/api")
@@ -30,9 +31,14 @@ public class MarketplaceController {
   return market.updateListing(id,r);}
  @DeleteMapping("/listings/{id}") ResponseEntity<Void> deleteListing(@PathVariable Long id){
   market.deleteListing(id);return ResponseEntity.noContent().build();}
- @PostMapping("/listings/{id}/photos") ResponseEntity<Void> addListingPhoto(@PathVariable Long id,@Valid @RequestBody PhotoRequest r){
-  market.addListingPhoto(id,r);return ResponseEntity.status(HttpStatus.CREATED).build();}
- @GetMapping("/listings/{id}/photos") List<String> listingPhotos(@PathVariable Long id){return market.listingPhotoUrls(id);}
+ @PostMapping("/listings/{id}/photos") ResponseEntity<PhotoResponse> addListingPhoto(@PathVariable Long id,@Valid @RequestBody PhotoRequest r){
+  return ResponseEntity.status(HttpStatus.CREATED).body(market.addListingPhoto(id,r));}
+ @PostMapping(value="/listings/{id}/photos/upload",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+ ResponseEntity<PhotoResponse> uploadListingPhoto(@PathVariable Long id,@RequestParam("file") MultipartFile file){
+  return ResponseEntity.status(HttpStatus.CREATED).body(market.uploadListingPhoto(id,file));}
+ @GetMapping("/listings/{id}/photos") List<PhotoResponse> listingPhotos(@PathVariable Long id){return market.listingPhotoResponses(id);}
+ @DeleteMapping("/listings/{id}/photos/{photoId}") ResponseEntity<Void> deleteListingPhoto(@PathVariable Long id,@PathVariable Long photoId){
+  market.deleteListingPhoto(id,photoId);return ResponseEntity.noContent().build();}
  @GetMapping("/requirements") Page<RequirementResponse> requirements(
    @RequestParam(required=false) String crop,@RequestParam(required=false) String district,
    @RequestParam(required=false) RequirementStatus status,
@@ -48,8 +54,14 @@ public class MarketplaceController {
   return market.updateRequirement(id,r);}
  @DeleteMapping("/requirements/{id}") ResponseEntity<Void> deleteRequirement(@PathVariable Long id){
   market.deleteRequirement(id);return ResponseEntity.noContent().build();}
- @PostMapping("/requirements/{id}/photos") ResponseEntity<Void> addRequirementPhoto(@PathVariable Long id,@Valid @RequestBody PhotoRequest r){
-  market.addRequirementPhoto(id,r);return ResponseEntity.status(HttpStatus.CREATED).build();}
+ @PostMapping("/requirements/{id}/photos") ResponseEntity<PhotoResponse> addRequirementPhoto(@PathVariable Long id,@Valid @RequestBody PhotoRequest r){
+  return ResponseEntity.status(HttpStatus.CREATED).body(market.addRequirementPhoto(id,r));}
+ @PostMapping(value="/requirements/{id}/photos/upload",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+ ResponseEntity<PhotoResponse> uploadRequirementPhoto(@PathVariable Long id,@RequestParam("file") MultipartFile file){
+  return ResponseEntity.status(HttpStatus.CREATED).body(market.uploadRequirementPhoto(id,file));}
+ @GetMapping("/requirements/{id}/photos") List<PhotoResponse> requirementPhotos(@PathVariable Long id){return market.requirementPhotoResponses(id);}
+ @DeleteMapping("/requirements/{id}/photos/{photoId}") ResponseEntity<Void> deleteRequirementPhoto(@PathVariable Long id,@PathVariable Long photoId){
+  market.deleteRequirementPhoto(id,photoId);return ResponseEntity.noContent().build();}
  @GetMapping("/matches") List<MatchResponse> matches(
    @RequestParam(required=false) Long listingId,@RequestParam(required=false) Long requirementId){
   if(listingId!=null) return market.matchesForListing(listingId);

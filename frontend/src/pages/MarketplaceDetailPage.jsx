@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowLeft, CalendarDays, MapPin, Phone, Sprout, Wheat } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import client from '../api/client.js'
+import PhotoGallery from '../marketplace/PhotoGallery.jsx'
 import PrivateOfferForm from '../offers/PrivateOfferForm.jsx'
 import { EmptyState, notifyToast, SkeletonGrid, StatusBadge } from '../ui/DesignSystem.jsx'
 
@@ -107,6 +108,7 @@ export default function MarketplaceDetailPage({ user, lang }) {
 
   const ownerId = isListing ? item.farmerId : item.buyerId
   const ownerName = isListing ? item.farmerName : item.buyerName
+  const canEditPhotos = user && (user.id === ownerId || user.role === 'ADMIN')
   const location = isListing ? [item.village, item.district].filter(Boolean).join(', ') : item.deliveryDistrict
   const quantity = isListing ? item.quantityQuintals : item.requiredQuantityQuintals
   const price = isListing ? item.expectedPricePerQuintal : item.targetPricePerQuintal
@@ -137,6 +139,14 @@ export default function MarketplaceDetailPage({ user, lang }) {
             {isListing && <div><span>{c.moisture}</span><b>{item.moisturePercent == null ? '—' : `${item.moisturePercent}%`}</b></div>}
             <div><span>{isListing ? c.available : c.required}</span><b><CalendarDays size={16} />{isListing ? item.availableFrom || '—' : item.requiredBy || '—'}</b></div>
           </div>
+          <PhotoGallery
+            kind={kind}
+            recordId={item.id}
+            photos={item.photos || []}
+            canEdit={canEditPhotos}
+            lang={lang}
+            onChange={nextPhotos => setItem(prev => prev ? { ...prev, photos: nextPhotos } : prev)}
+          />
           {counterpartCanOffer && (
             <div className="detail-actions">
               {!offerOpen && <button type="button" className="button-primary" onClick={() => setOfferOpen(true)}>{c.offer}</button>}

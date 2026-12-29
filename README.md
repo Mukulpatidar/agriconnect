@@ -143,7 +143,10 @@ docker compose up --build
 In PowerShell, use `Copy-Item .env.example .env` instead of `cp`. The Compose configuration
 requires `DB_USERNAME`, `DB_PASSWORD`, `MYSQL_ROOT_PASSWORD`, `DB_URL`, and `JWT_SECRET` from
 `.env`; it will not silently fall back to weak database credentials. `.env` is gitignored and
-must never be committed.
+must never be committed. Uploaded listing/requirement photos are stored in the directory set by
+`UPLOAD_DIR` (default `./uploads` locally, `/app/uploads` backed by the named `uploads-data` Docker
+volume in Compose) and served at `/uploads/**`. Only JPG, PNG, and WebP files up to 5 MB (max 5
+photos per listing/requirement) are accepted.
 
 MySQL initializes its user passwords only when the data volume is empty. Changing `DB_PASSWORD`
 in `.env` later does not change the password stored in an existing volume; update the MySQL user
@@ -190,8 +193,8 @@ Full examples in [`api.http`](api.http).
 |---|---|
 | Auth | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/otp/request`, `POST /api/auth/otp/verify` (OTP stub) |
 | Profile | `GET/PUT /api/users/me`, `PUT /api/users/me/password` (current-password verification; role/email cannot be changed) |
-| Listings | `GET/POST /api/listings`, `GET/PUT/DELETE /api/listings/{id}`, `POST/GET /api/listings/{id}/photos` |
-| Requirements | `GET/POST /api/requirements`, `GET/PUT/DELETE /api/requirements/{id}`, `POST /api/requirements/{id}/photos` |
+| Listings | `GET/POST /api/listings`, `GET/PUT/DELETE /api/listings/{id}`, `GET/POST /api/listings/{id}/photos`, `POST /api/listings/{id}/photos/upload`, `DELETE /api/listings/{id}/photos/{photoId}` |
+| Requirements | `GET/POST /api/requirements`, `GET/PUT/DELETE /api/requirements/{id}`, `GET/POST /api/requirements/{id}/photos`, `POST /api/requirements/{id}/photos/upload`, `DELETE /api/requirements/{id}/photos/{photoId}` |
 | Matching | `GET /api/matches?listingId=` or `?requirementId=` |
 | Mandi prices | `GET /api/mandi-prices?crop=&district=` |
 | Contact | `GET /api/users/{id}/contact` (respects contact visibility) |
@@ -223,7 +226,7 @@ Status labels follow the PDF exactly.
 | 2.2 | Buyer registration (business name/location, crops purchased) | Agreed | ✅ Built |
 | 2.3 | Transport provider + vehicles | Agreed | ✅ Built |
 | 2.4 | Admin (users, moderation, verification, crop catalog, reports) | Agreed | ✅ Built |
-| 3.1 | Farmer crop listings + photos + status | Agreed | ✅ Built (photos as URL records; file upload storage is a publish step) |
+| 3.1 | Farmer crop listings + photos + status | Agreed | ✅ Built (real JPG/PNG/WebP multipart upload up to 5 MB, max 5 photos, local disk via `FileStorageService` + legacy URL records supported) |
 | 3.2 | Buyer purchase requirements + sample photos | Agreed | ✅ Built |
 | 3.3 | Smart matching with reasons | Agreed | ✅ Built (rule-based) |
 | 3.4 | Mandi price comparison with date/source | Agreed | ✅ Built with sample data + Agmarknet adapter boundary |

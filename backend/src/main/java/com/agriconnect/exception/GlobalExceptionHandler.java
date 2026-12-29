@@ -1,6 +1,7 @@
 package com.agriconnect.exception;
 import org.springframework.http.*;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.bind.annotation.*;
 import java.time.LocalDateTime;
@@ -10,6 +11,9 @@ public class GlobalExceptionHandler {
  public record ApiError(LocalDateTime timestamp,int status,String error,String message){}
  @ExceptionHandler(ApiException.class)
  ResponseEntity<ApiError> handle(ApiException e){return body(e.getStatus(),e.getMessage());}
+ @ExceptionHandler(MaxUploadSizeExceededException.class)
+ ResponseEntity<ApiError> handle(MaxUploadSizeExceededException e){
+  return body(HttpStatus.BAD_REQUEST,"File is too large. Maximum size is 5 MB. / फ़ाइल बहुत बड़ी है। अधिकतम आकार 5 MB है।");}
  @ExceptionHandler(MethodArgumentNotValidException.class)
  ResponseEntity<ApiError> handle(MethodArgumentNotValidException e){
   String msg=e.getBindingResult().getFieldErrors().stream()

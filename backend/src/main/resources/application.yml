@@ -14,12 +14,18 @@ spring:
     open-in-view: false
   flyway:
     enabled: ${FLYWAY_ENABLED:false}   # enable in docker/prod profile (see README)
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 10MB
   h2:
     console:
       enabled: ${H2_CONSOLE:false}
 server:
   port: ${PORT:8080}
 app:
+  upload:
+    dir: ${UPLOAD_DIR:./uploads}
   jwt:
     # DEV DEFAULT ONLY. In any real deployment set JWT_SECRET to a long random value.
     secret: ${JWT_SECRET:dev-only-change-me-agriconnect-secret-key-0123456789}
