@@ -94,8 +94,9 @@ npm run dev        # http://localhost:5173
 
 The frontend defaults to real API mode. Set `VITE_API_URL` if the backend is not at
 `http://localhost:8080`. Authentication tokens are persisted in local storage and sent
-as bearer tokens. Other dashboard modules are being connected in subsequent steps and do
-not show mock records in real API mode.
+as bearer tokens. Marketplace, ranked matching, and private offers use the backend APIs.
+Deals, farm records, and transport dashboards are still being connected and do not show
+mock records in real API mode.
 
 To explicitly run the old sample UI without the backend, set `VITE_DEMO_MODE=true` in the
 frontend environment before starting Vite. The sample-data banner is shown in this mode.
@@ -144,7 +145,7 @@ Full examples in [`api.http`](api.http).
 | Matching | `GET /api/matches?listingId=` or `?requirementId=` |
 | Mandi prices | `GET /api/mandi-prices?crop=&district=` |
 | Contact | `GET /api/users/{id}/contact` (respects contact visibility) |
-| Offers | `POST /api/offers`, `GET /api/offers/mine`, `POST /api/offers/{id}/counter|accept|reject` |
+| Offers | `POST /api/offers` (listing or requirement target), `GET /api/offers/mine` (participants only), `POST /api/offers/{id}/counter|accept|reject` |
 | Deals | `POST /api/deals`, `GET /api/deals/mine`, `PATCH /api/deals/{id}/payment-status`, `POST/GET /api/deals/{id}/payments` |
 | Connections / history | `POST/GET/DELETE /api/connections...`, `GET /api/history/mine` |
 | Farm | `POST/GET /api/farm/crop-seasons...`, `.../expenses`, `.../summary`, `.../fertilizers`, `.../treatments`, `POST /api/farm/voice-expense/parse` |

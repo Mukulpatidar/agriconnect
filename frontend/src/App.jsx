@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useAuth } from './auth/AuthContext.jsx'
 import MarketplacePage from './marketplace/MarketplacePage.jsx'
+import MatchingPage from './marketplace/MatchingPage.jsx'
+import OffersPage from './offers/OffersPage.jsx'
 
 // AgriConnect (working title, temporary name)
 // Demo mode: runs standalone with SAMPLE data when backend is absent.
@@ -364,10 +366,10 @@ const AUTH_COPY = {
   }
 }
 
-const REAL_TABS = ['listings', 'requirements', 'matches', 'mandi', 'deals', 'farm', 'transport', 'admin']
+const REAL_TABS = ['listings', 'requirements', 'matches', 'offers', 'mandi', 'deals', 'farm', 'transport', 'admin']
 const TAB_LABELS = {
-  en: ['Crop Listings', 'Buyer Requirements', 'Matches', 'Mandi Prices', 'Deals & Offers', 'Farm Records', 'Transport', 'Admin'],
-  hi: ['फसल सूची', 'खरीदार की मांग', 'मिलान', 'मंडी भाव', 'सौदे और ऑफर', 'खेत का हिसाब', 'परिवहन', 'व्यवस्थापक']
+  en: ['Crop Listings', 'Buyer Requirements', 'Matches', 'Private Offers', 'Mandi Prices', 'Deals & Offers', 'Farm Records', 'Transport', 'Admin'],
+  hi: ['फसल सूची', 'खरीदार की मांग', 'मिलान', 'निजी प्रस्ताव', 'मंडी भाव', 'सौदे और ऑफर', 'खेत का हिसाब', 'परिवहन', 'व्यवस्थापक']
 }
 
 function RealApp() {
@@ -513,6 +515,10 @@ function RealApp() {
         <section className="card error-state" role="alert">{copy.adminOnly}</section>
       ) : tab === 'listings' || tab === 'requirements' ? (
         <MarketplacePage kind={tab} lang={lang} user={user} />
+      ) : tab === 'matches' ? (
+        <MatchingPage lang={lang} user={user} />
+      ) : tab === 'offers' ? (
+        <OffersPage lang={lang} user={user} />
       ) : user ? (
         <section className="card">
           <h2>{copy.welcome}, {user.name}</h2>

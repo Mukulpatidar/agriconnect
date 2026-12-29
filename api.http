@@ -121,10 +121,49 @@ Authorization: Bearer {{buyerToken}}
 GET {{base}}/api/matches?requirementId={{requirementId}}
 Authorization: Bearer {{farmerToken}}
 
-### 12. Sample mandi prices
+### 12. Buyer sends a private offer on the listing
+# @name buyerOffer
+POST {{base}}/api/offers
+Authorization: Bearer {{buyerToken}}
+Content-Type: application/json
+
+{
+  "toUserId": {{createListing.response.body.$.farmerId}},
+  "listingId": {{listingId}},
+  "cropName": "Soybean",
+  "quantityQuintals": 20,
+  "pricePerQuintal": 4500,
+  "message": "Private offer"
+}
+
+@offerId = {{buyerOffer.response.body.$.id}}
+
+### 13. Farmer sees the offer in their private inbox
+GET {{base}}/api/offers/mine
+Authorization: Bearer {{farmerToken}}
+
+### 14. Farmer counters the offer
+# @name farmerCounter
+POST {{base}}/api/offers/{{offerId}}/counter
+Authorization: Bearer {{farmerToken}}
+Content-Type: application/json
+
+{
+  "quantityQuintals": 18,
+  "pricePerQuintal": 4650,
+  "message": "Private counter-offer"
+}
+
+@counterOfferId = {{farmerCounter.response.body.$.id}}
+
+### 15. Buyer accepts the counter-offer (does not create a deal)
+POST {{base}}/api/offers/{{counterOfferId}}/accept
+Authorization: Bearer {{buyerToken}}
+
+### 16. Sample mandi prices
 GET {{base}}/api/mandi-prices?crop=soybean&district=Indore
 
-### 13. A buyer cannot edit the farmer's listing - expected 403
+### 17. A buyer cannot edit the farmer's listing - expected 403
 PUT {{base}}/api/listings/{{listingId}}
 Authorization: Bearer {{buyerToken}}
 Content-Type: application/json
@@ -136,7 +175,7 @@ Content-Type: application/json
   "status": "AVAILABLE"
 }
 
-### 14. Create a private deal
+### 18. Create a private deal
 # @name createDeal
 POST {{base}}/api/deals
 Authorization: Bearer {{farmerToken}}
@@ -155,19 +194,19 @@ Content-Type: application/json
 
 @dealId = {{createDeal.response.body.$.id}}
 
-### 15. Farmer can view deal payments
+### 19. Farmer can view deal payments
 GET {{base}}/api/deals/{{dealId}}/payments
 Authorization: Bearer {{farmerToken}}
 
-### 16. Buyer can view deal payments
+### 20. Buyer can view deal payments
 GET {{base}}/api/deals/{{dealId}}/payments
 Authorization: Bearer {{buyerToken}}
 
-### 17. Transport account cannot view deal - expected 403
+### 21. Transport account cannot view deal - expected 403
 GET {{base}}/api/deals/{{dealId}}/payments
 Authorization: Bearer {{transportToken}}
 
-### 18. OTP stub request
+### 22. OTP stub request
 POST {{base}}/api/auth/otp/request
 Content-Type: application/json
 

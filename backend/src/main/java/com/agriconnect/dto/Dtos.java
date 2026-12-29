@@ -56,12 +56,15 @@ public final class Dtos {
 
  public record PhotoRequest(@NotBlank String photoUrl){}
  public record ContactResponse(Long userId,String name,String mobile,String whatsappLink,String note){}
- public record OfferRequest(@NotNull Long toUserId,@NotBlank String cropName,@Positive BigDecimal quantityQuintals,
-   @Positive BigDecimal pricePerQuintal,String message){}
+ public record OfferRequest(@NotNull Long toUserId,@NotBlank @Size(max=120) String cropName,
+   @Positive BigDecimal quantityQuintals,@Positive BigDecimal pricePerQuintal,
+   @Size(max=500) String message,Long listingId,Long requirementId){}
  public record OfferResponse(Long id,Long fromUserId,String fromName,Long toUserId,String toName,String cropName,
-   BigDecimal quantityQuintals,BigDecimal pricePerQuintal,String message,Long parentOfferId,OfferStatus status){
-   public static OfferResponse from(Offer o){return new OfferResponse(o.getId(),o.getFromUser().getId(),o.getFromUser().getName(),o.getToUser().getId(),o.getToUser().getName(),o.getCropName(),o.getQuantityQuintals(),o.getPricePerQuintal(),o.getMessage(),o.getParentOffer()==null?null:o.getParentOffer().getId(),o.getStatus());}}
- public record CounterOfferRequest(@Positive BigDecimal pricePerQuintal,@Positive BigDecimal quantityQuintals,String message){}
+   BigDecimal quantityQuintals,BigDecimal pricePerQuintal,String message,Long parentOfferId,Long listingId,
+   Long requirementId,OfferStatus status){
+   public static OfferResponse from(Offer o){return new OfferResponse(o.getId(),o.getFromUser().getId(),o.getFromUser().getName(),o.getToUser().getId(),o.getToUser().getName(),o.getCropName(),o.getQuantityQuintals(),o.getPricePerQuintal(),o.getMessage(),o.getParentOffer()==null?null:o.getParentOffer().getId(),o.getListing()==null?null:o.getListing().getId(),o.getRequirement()==null?null:o.getRequirement().getId(),o.getStatus());}}
+ public record CounterOfferRequest(@NotNull @Positive BigDecimal pricePerQuintal,
+   @Positive BigDecimal quantityQuintals,@Size(max=500) String message){}
  public record DealPaymentRequest(@Positive BigDecimal amount,LocalDate paymentDate,String method,String note){}
  public record DealPaymentResponse(Long id,BigDecimal amount,LocalDate paymentDate,String method,String note){
    public static DealPaymentResponse from(DealPayment p){return new DealPaymentResponse(p.getId(),p.getAmount(),p.getPaymentDate(),p.getMethod(),p.getNote());}}

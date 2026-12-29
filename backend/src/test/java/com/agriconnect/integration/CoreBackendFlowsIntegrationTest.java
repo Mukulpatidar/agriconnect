@@ -172,6 +172,118 @@ class CoreBackendFlowsIntegrationTest {
         assertThat(objectMapper.readTree(myRequirements.getResponse().getContentAsString()).get("content")).hasSize(1);
     }
 
+    @Test
+    void matchingAndPrivateOfferCounterFlowIsParticipantOnlyAndDoesNotCreateDeal() throws Exception {
+        String suffix = UUID.randomUUID().toString();
+        String farmerToken = registerAndLogin("match-farmer-" + suffix + "@example.com", "FARMER");
+        String buyerToken = registerAndLogin("match-buyer-" + suffix + "@example.com", "BUYER");
+        String outsiderToken = registerAndLogin("match-outsider-" + suffix + "@example.com", "BUYER");
+        long farmerId = me(farmerToken).get("id").asLong();
+        long buyerId = me(buyerToken).get("id").asLong();
+
+        MvcResult listingResult = mvc.perform(post("/api/listings")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"cropName":"MatchSoybean","quantityQuintals":30,"expectedPricePerQuintal":4700,"district":"Indore","status":"AVAILABLE"}
+                                """))
+                .andExpect(status().isCreated()).andReturn();
+        long listingId = objectMapper.readTree(listingResult.getResponse().getContentAsString()).get("id").asLong();
+
+        MvcResult requirementResult = mvc.perform(post("/api/requirements")
+                        .header("Authorization", "Bearer " + buyerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"cropName":"MatchSoybean","requiredQuantityQuintals":25,"targetPricePerQuintal":4600,"deliveryDistrict":"Indore","status":"OPEN"}
+                                """))
+                .andExpect(status().isCreated()).andReturn();
+        long requirementId = objectMapper.readTree(requirementResult.getResponse().getContentAsString()).get("id").asLong();
+
+        MvcResult listingMatches = mvc.perform(get("/api/matches")
+                        .param("listingId", String.valueOf(listingId))
+                        .header("Authorization", "Bearer " + farmerToken))
+                .andExpect(status().isOk()).andReturn();
+        JsonNode listingMatchList = objectMapper.readTree(listingMatches.getResponse().getContentAsString());
+        assertThat(listingMatchList).hasSize(1);
+        assertThat(listingMatchList.get(0).get("requirementId").asLong()).isEqualTo(requirementId);
+        assertThat(listingMatchList.get(0).get("score").asInt()).isPositive();
+
+        MvcResult requirementMatches = mvc.perform(get("/api/matches")
+                        .param("requirementId", String.valueOf(requirementId))
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(objectMapper.readTree(requirementMatches.getResponse().getContentAsString())
+                .get(0).get("listingId").asLong()).isEqualTo(listingId);
+
+        String buyerOffer = objectMapper.createObjectNode()
+                .put("toUserId", farmerId).put("listingId", listingId).put("cropName", "MatchSoybean")
+                .put("quantityQuintals", 20).put("pricePerQuintal", 4500)
+                .put("message", "Private offer").toString();
+        MvcResult offerResult = mvc.perform(post("/api/offers")
+                        .header("Authorization", "Bearer " + buyerToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(buyerOffer))
+                .andExpect(status().isCreated()).andReturn();
+        JsonNode offer = objectMapper.readTree(offerResult.getResponse().getContentAsString());
+        long offerId = offer.get("id").asLong();
+        assertThat(offer.get("listingId").asLong()).isEqualTo(listingId);
+        assertThat(offer.get("status").asText()).isEqualTo("PENDING");
+
+        MvcResult farmerInbox = mvc.perform(get("/api/offers/mine")
+                        .header("Authorization", "Bearer " + farmerToken))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(objectMapper.readTree(farmerInbox.getResponse().getContentAsString())).hasSize(1);
+        MvcResult outsiderInbox = mvc.perform(get("/api/offers/mine")
+                        .header("Authorization", "Bearer " + outsiderToken))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(objectMapper.readTree(outsiderInbox.getResponse().getContentAsString())).isEmpty();
+        mvc.perform(post("/api/offers/" + offerId + "/accept")
+                        .header("Authorization", "Bearer " + outsiderToken))
+                .andExpect(status().isForbidden());
+
+        String counter = objectMapper.createObjectNode()
+                .put("pricePerQuintal", 4650).put("quantityQuintals", 18)
+                .put("message", "Private counter").toString();
+        MvcResult counterResult = mvc.perform(post("/api/offers/" + offerId + "/counter")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(counter))
+                .andExpect(status().isOk()).andReturn();
+        JsonNode counterOffer = objectMapper.readTree(counterResult.getResponse().getContentAsString());
+        long counterId = counterOffer.get("id").asLong();
+        assertThat(counterOffer.get("listingId").asLong()).isEqualTo(listingId);
+        assertThat(counterOffer.get("toUserId").asLong()).isEqualTo(buyerId);
+
+        MvcResult buyerInbox = mvc.perform(get("/api/offers/mine")
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk()).andReturn();
+        JsonNode buyerOffers = objectMapper.readTree(buyerInbox.getResponse().getContentAsString());
+        assertThat(buyerOffers).hasSize(2);
+        assertThat(buyerOffers.toString()).contains("COUNTERED", "PENDING");
+
+        mvc.perform(post("/api/offers/" + counterId + "/accept")
+                        .header("Authorization", "Bearer " + outsiderToken))
+                .andExpect(status().isForbidden());
+        MvcResult acceptedResult = mvc.perform(post("/api/offers/" + counterId + "/accept")
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(objectMapper.readTree(acceptedResult.getResponse().getContentAsString())
+                .get("status").asText()).isEqualTo("ACCEPTED");
+        MvcResult buyerDeals = mvc.perform(get("/api/deals/mine")
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(objectMapper.readTree(buyerDeals.getResponse().getContentAsString())).isEmpty();
+
+        String requirementOffer = objectMapper.createObjectNode()
+                .put("toUserId", buyerId).put("requirementId", requirementId)
+                .put("cropName", "MatchSoybean").put("quantityQuintals", 15)
+                .put("pricePerQuintal", 4550).toString();
+        MvcResult requirementOfferResult = mvc.perform(post("/api/offers")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(requirementOffer))
+                .andExpect(status().isCreated()).andReturn();
+        assertThat(objectMapper.readTree(requirementOfferResult.getResponse().getContentAsString())
+                .get("requirementId").asLong()).isEqualTo(requirementId);
+    }
+
     private String registerAndLogin(String email, String role) throws Exception {
         String mobile = "98765" + String.format("%05d", Math.abs(email.hashCode()) % 100000);
         String register = """

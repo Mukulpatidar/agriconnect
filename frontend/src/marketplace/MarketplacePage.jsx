@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import client from '../api/client.js'
+import PrivateOfferForm from '../offers/PrivateOfferForm.jsx'
 
 const COPY = {
   en: {
@@ -14,7 +15,7 @@ const COPY = {
     availableFrom: 'Available from', requiredBy: 'Required by', deliveryDistrict: 'Delivery district',
     owner: 'Posted by', contactUnavailable: 'Contact details are unavailable.',
     pause: 'Pause', resume: 'Resume', close: 'Close', working: 'Saving…', retry: 'Try again',
-    clear: 'Clear', contact: 'Call', whatsapp: 'WhatsApp'
+    clear: 'Clear', contact: 'Call', whatsapp: 'WhatsApp', offer: 'Make private offer'
   },
   hi: {
     listings: 'फसल सूची', requirements: 'खरीदार की मांग', browse: 'देखें', mine: 'मेरे रिकॉर्ड',
@@ -28,7 +29,7 @@ const COPY = {
     availableFrom: 'उपलब्धता की तारीख', requiredBy: 'आवश्यक तारीख', deliveryDistrict: 'डिलीवरी जिला',
     owner: 'पोस्ट करने वाले', contactUnavailable: 'संपर्क जानकारी उपलब्ध नहीं है।',
     pause: 'रोकें', resume: 'फिर शुरू करें', close: 'बंद करें', working: 'सेव हो रहा है…', retry: 'फिर कोशिश करें',
-    clear: 'साफ करें', contact: 'कॉल', whatsapp: 'WhatsApp'
+    clear: 'साफ करें', contact: 'कॉल', whatsapp: 'WhatsApp', offer: 'निजी प्रस्ताव भेजें'
   }
 }
 
@@ -84,6 +85,7 @@ export default function MarketplacePage({ kind, lang, user }) {
   const [detail, setDetail] = useState(null)
   const [detailError, setDetailError] = useState('')
   const [contact, setContact] = useState(null)
+  const [offerOpen, setOfferOpen] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -228,6 +230,7 @@ export default function MarketplacePage({ kind, lang, user }) {
   async function openDetails(item) {
     setDetail(item)
     setContact(null)
+    setOfferOpen(false)
     setDetailError('')
     try {
       const current = await client.get(`${endpoint}/${item.id}`)
@@ -375,6 +378,21 @@ export default function MarketplacePage({ kind, lang, user }) {
             </div>
           )}
           {!contact && !detailError && <p className="hint">{copy.contactUnavailable}</p>}
+          {((listingMode && user?.role === 'BUYER' && user.id !== detail.farmerId)
+            || (!listingMode && user?.role === 'FARMER' && user.id !== detail.buyerId)) && (
+            <div className="offer-actions">
+              {!offerOpen && <button type="button" className="secondary-button" onClick={() => setOfferOpen(true)}>{copy.offer}</button>}
+              {offerOpen && <PrivateOfferForm
+                targetType={listingMode ? 'listing' : 'requirement'}
+                targetId={detail.id}
+                toUserId={listingMode ? detail.farmerId : detail.buyerId}
+                cropName={detail.cropName}
+                maxQuantity={listingMode ? detail.quantityQuintals : detail.requiredQuantityQuintals}
+                lang={lang}
+                onClose={() => setOfferOpen(false)}
+              />}
+            </div>
+          )}
         </article>
       )}
     </section>

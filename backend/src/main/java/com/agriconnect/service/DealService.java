@@ -60,28 +60,73 @@ public class DealService {
  // ---- optional private negotiation (PDF 3.6): never public bidding ----
  @Transactional public OfferResponse createOffer(OfferRequest r){
   User me=current.require();
-  Offer o=new Offer(); o.setFromUser(me);
-  o.setToUser(users.findById(r.toUserId()).orElseThrow(()->ApiException.notFound("User not found")));
+  if((r.listingId()==null)==(r.requirementId()==null))
+   throw ApiException.badRequest("An offer must refer to exactly one listing or requirement");
+  User recipient=users.findById(r.toUserId()).orElseThrow(()->ApiException.notFound("User not found"));
+  Offer o=new Offer(); o.setFromUser(me); o.setToUser(recipient);
+  if(r.listingId()!=null){
+   CropListing listing=listings.findById(r.listingId())
+    .orElseThrow(()->ApiException.notFound("Listing not found"));
+   if(me.getRole()!=Role.BUYER||!listing.getFarmer().getId().equals(recipient.getId()))
+    throw ApiException.forbidden("Only a buyer can offer to the owner of a listing");
+   if(listing.getStatus()!=ListingStatus.AVAILABLE&&listing.getStatus()!=ListingStatus.PARTIALLY_SOLD)
+    throw ApiException.badRequest("This listing is not accepting offers");
+   if(!listing.getCropName().equalsIgnoreCase(r.cropName())
+      ||r.quantityQuintals().compareTo(listing.getQuantityQuintals())>0)
+    throw ApiException.badRequest("Offer crop or quantity does not match the listing");
+   o.setListing(listing);
+  }else{
+   BuyerRequirement requirement=requirements.findById(r.requirementId())
+    .orElseThrow(()->ApiException.notFound("Requirement not found"));
+   if(me.getRole()!=Role.FARMER||!requirement.getBuyer().getId().equals(recipient.getId()))
+    throw ApiException.forbidden("Only a farmer can offer to the owner of a requirement");
+   if(requirement.getStatus()!=RequirementStatus.OPEN)
+    throw ApiException.badRequest("This requirement is not accepting offers");
+   if(!requirement.getCropName().equalsIgnoreCase(r.cropName())
+      ||r.quantityQuintals().compareTo(requirement.getRequiredQuantityQuintals())>0)
+    throw ApiException.badRequest("Offer crop or quantity does not match the requirement");
+   o.setRequirement(requirement);
+  }
   o.setCropName(r.cropName());o.setQuantityQuintals(r.quantityQuintals());
   o.setPricePerQuintal(r.pricePerQuintal());o.setMessage(r.message());
   return OfferResponse.from(offers.save(o));}
- public List<OfferResponse> myOffers(){
+ @Transactional(readOnly=true) public List<OfferResponse> myOffers(){
   User me=current.require();
   return offers.findByFromUserIdOrToUserIdOrderByCreatedAtDesc(me.getId(),me.getId())
    .stream().map(OfferResponse::from).toList();}
  @Transactional public OfferResponse counterOffer(Long offerId,CounterOfferRequest r){
   Offer parent=participantOffer(offerId); User me=current.require();
+  if(!parent.getToUser().getId().equals(me.getId()))
+   throw ApiException.forbidden("Only the recipient can counter an offer");
+  if(parent.getStatus()!=OfferStatus.PENDING)
+   throw ApiException.badRequest("Only pending offers can be countered");
+  BigDecimal counterQuantity=r.quantityQuintals()==null?parent.getQuantityQuintals():r.quantityQuintals();
+  if(parent.getListing()!=null){
+   if(parent.getListing().getStatus()!=ListingStatus.AVAILABLE
+      &&parent.getListing().getStatus()!=ListingStatus.PARTIALLY_SOLD)
+    throw ApiException.badRequest("This listing is no longer accepting offers");
+   if(counterQuantity.compareTo(parent.getListing().getQuantityQuintals())>0)
+    throw ApiException.badRequest("Counter quantity exceeds the listing quantity");
+  }else if(parent.getRequirement()!=null){
+   if(parent.getRequirement().getStatus()!=RequirementStatus.OPEN)
+    throw ApiException.badRequest("This requirement is no longer accepting offers");
+   if(counterQuantity.compareTo(parent.getRequirement().getRequiredQuantityQuintals())>0)
+    throw ApiException.badRequest("Counter quantity exceeds the requirement quantity");
+  }
   Offer o=new Offer(); o.setFromUser(me);
-  o.setToUser(me.getId().equals(parent.getFromUser().getId())?parent.getToUser():parent.getFromUser());
+  o.setToUser(parent.getFromUser());
   o.setCropName(parent.getCropName());
-  o.setQuantityQuintals(r.quantityQuintals()==null?parent.getQuantityQuintals():r.quantityQuintals());
+  o.setQuantityQuintals(counterQuantity);
   o.setPricePerQuintal(r.pricePerQuintal()); o.setMessage(r.message()); o.setParentOffer(parent);
+  o.setListing(parent.getListing()); o.setRequirement(parent.getRequirement());
   parent.setStatus(OfferStatus.COUNTERED); offers.save(parent);
   return OfferResponse.from(offers.save(o));}
  @Transactional public OfferResponse respondOffer(Long offerId,boolean accept){
   Offer o=participantOffer(offerId);
-  if(o.getToUser().getId().equals(current.require().getId())==false)
+  if(!o.getToUser().getId().equals(current.require().getId()))
    throw ApiException.forbidden("Only the receiver can accept/reject an offer");
+  if(o.getStatus()!=OfferStatus.PENDING)
+   throw ApiException.badRequest("Only pending offers can be accepted or rejected");
   o.setStatus(accept?OfferStatus.ACCEPTED:OfferStatus.REJECTED);
   return OfferResponse.from(offers.save(o));}
  private Offer participantOffer(Long id){
