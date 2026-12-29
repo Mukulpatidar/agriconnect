@@ -123,8 +123,8 @@ public final class Dtos {
  public record TreatmentResponse(Long id,String diseaseOrPest,LocalDate observedDate,String treatmentName,String quantity,BigDecimal cost,LocalDate applicationDate,String observation,String photoUrl){
    public static TreatmentResponse from(CropTreatment t){return new TreatmentResponse(t.getId(),t.getDiseaseOrPest(),t.getObservedDate(),t.getTreatmentName(),t.getQuantity(),t.getCost(),t.getApplicationDate(),t.getObservation(),t.getPhotoUrl());}}
  public record VehicleRequest(@NotBlank String vehicleType,String registrationNumber,@PositiveOrZero BigDecimal loadCapacityQuintals,String serviceAreas,@PositiveOrZero BigDecimal indicativeRatePerKm){}
- public record VehicleResponse(Long id,Long providerId,String providerName,String providerMobile,String vehicleType,String registrationNumber,BigDecimal loadCapacityQuintals,String serviceAreas,BigDecimal indicativeRatePerKm){
-   public static VehicleResponse from(Vehicle v){return new VehicleResponse(v.getId(),v.getProvider().getId(),v.getProvider().getName(),v.getProvider().getMobile(),v.getVehicleType(),v.getRegistrationNumber(),v.getLoadCapacityQuintals(),v.getServiceAreas(),v.getIndicativeRatePerKm());}}
+ public record VehicleResponse(Long id,Long providerId,String providerName,boolean contactSharing,String vehicleType,String registrationNumber,BigDecimal loadCapacityQuintals,String serviceAreas,BigDecimal indicativeRatePerKm){
+   public static VehicleResponse from(Vehicle v){return new VehicleResponse(v.getId(),v.getProvider().getId(),v.getProvider().getName(),v.getProvider().getContactVisibility()!=ContactVisibility.HIDDEN,v.getVehicleType(),v.getRegistrationNumber(),v.getLoadCapacityQuintals(),v.getServiceAreas(),v.getIndicativeRatePerKm());}}
  public record TransportEstimateRequest(@NotBlank String pickupLocation,@NotBlank String deliveryLocation,
    @Positive BigDecimal quantityQuintals,@NotBlank String vehicleType,@PositiveOrZero BigDecimal distanceKm){}
  public record TransportEstimateResponse(BigDecimal estimatedCost,String currency,boolean estimateOnly,String note){}

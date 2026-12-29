@@ -20,7 +20,7 @@ public class TransportService {
   "mini truck",new BigDecimal("60"),"truck",new BigDecimal("85"));
  public TransportService(VehicleRepository v,TransportBookingRepository b,UserRepository u,
    DealRepository d,CurrentUserService c){vehicles=v;bookings=b;users=u;deals=d;current=c;}
- public List<VehicleResponse> directory(String vehicleType){
+ @Transactional(readOnly=true) public List<VehicleResponse> directory(String vehicleType){
   List<Vehicle> all=vehicleType==null||vehicleType.isBlank()
    ?vehicles.findAll():vehicles.findByVehicleTypeContainingIgnoreCase(vehicleType);
   return all.stream().map(VehicleResponse::from).toList();}

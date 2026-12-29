@@ -2,6 +2,7 @@ package com.agriconnect.integration;
 
 import com.agriconnect.entity.Role;
 import com.agriconnect.entity.User;
+import com.agriconnect.entity.ContactVisibility;
 import com.agriconnect.repository.UserRepository;
 import com.agriconnect.security.JwtService;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -52,6 +53,58 @@ class CoreBackendFlowsIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content(login))
                 .andExpect(status().isOk()).andReturn();
         assertThat(objectMapper.readTree(loggedIn.getResponse().getContentAsString()).get("token").asText()).isNotBlank();
+    }
+
+    @Test
+    void transportProviderVehicleIsVisibleToFarmersAndBuyersWithoutExposingHiddenContact() throws Exception {
+        String suffix = UUID.randomUUID().toString();
+        String providerEmail = "transport-provider-" + suffix + "@example.com";
+        String providerToken = registerAndLogin(providerEmail, "TRANSPORT_PROVIDER");
+        String farmerToken = registerAndLogin("transport-farmer-" + suffix + "@example.com", "FARMER");
+        String buyerToken = registerAndLogin("transport-buyer-" + suffix + "@example.com", "BUYER");
+        String request = objectMapper.createObjectNode()
+                .put("vehicleType", "Test Pickup")
+                .put("registrationNumber", "TEST-" + suffix.substring(0, 8))
+                .put("loadCapacityQuintals", 12)
+                .put("serviceAreas", "Indore, Ujjain")
+                .put("indicativeRatePerKm", 45)
+                .toString();
+
+        JsonNode created = objectMapper.readTree(mvc.perform(post("/api/transport/vehicles")
+                        .header("Authorization", "Bearer " + providerToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        assertThat(created.get("contactSharing").asBoolean()).isTrue();
+        assertThat(created.has("providerMobile")).isFalse();
+
+        for (String token : List.of(farmerToken, buyerToken)) {
+            JsonNode directory = objectMapper.readTree(mvc.perform(get("/api/transport/vehicles")
+                            .header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+            assertThat(directory.findValuesAsText("vehicleType")).contains("Test Pickup");
+        }
+
+        User provider = users.findByEmailIgnoreCase(providerEmail).orElseThrow();
+        provider.setContactVisibility(ContactVisibility.HIDDEN);
+        users.saveAndFlush(provider);
+        JsonNode hiddenDirectory = objectMapper.readTree(mvc.perform(get("/api/transport/vehicles")
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode hiddenVehicle = null;
+        for (JsonNode vehicle : hiddenDirectory) {
+            if (vehicle.get("id").asLong() == created.get("id").asLong()) {
+                hiddenVehicle = vehicle;
+                break;
+            }
+        }
+        assertThat(hiddenVehicle).isNotNull();
+        assertThat(hiddenVehicle.get("contactSharing").asBoolean()).isFalse();
+        assertThat(hiddenVehicle.has("providerMobile")).isFalse();
+
+        mvc.perform(post("/api/transport/vehicles")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isForbidden());
     }
 
     @Test

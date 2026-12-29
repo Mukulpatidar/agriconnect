@@ -15,6 +15,7 @@ import DashboardPage from './pages/DashboardPage.jsx'
 import LandingPage from './pages/LandingPage.jsx'
 import MarketplaceDetailPage from './pages/MarketplaceDetailPage.jsx'
 import ProfilePage from './profile/ProfilePage.jsx'
+import TransportPage from './transport/TransportPage.jsx'
 import { BrandMark, EmptyState, SkeletonGrid, ToastViewport, notifyToast } from './ui/DesignSystem.jsx'
 
 const PUBLIC_COPY = {
@@ -153,29 +154,13 @@ function WorkspaceRoutes() {
           <Route path="/admin" element={<RoleRoute user={user} roles={['ADMIN']}><AdminPage lang={lang} /></RoleRoute>} />
           <Route path="/farm" element={<RoleRoute user={user} roles={['FARMER']}><FarmPage lang={lang} /></RoleRoute>} />
           <Route path="/farm/seasons/:seasonId" element={<RoleRoute user={user} roles={['FARMER']}><FarmPage lang={lang} /></RoleRoute>} />
-          <Route path="/transport" element={<RoleRoute user={user} roles={['FARMER', 'BUYER', 'TRANSPORT_PROVIDER']}><NotConnectedPage lang={lang} /></RoleRoute>} />
+          <Route path="/transport" element={<RoleRoute user={user} roles={['FARMER', 'BUYER', 'TRANSPORT_PROVIDER']}><TransportPage lang={lang} user={user} /></RoleRoute>} />
           <Route path="*" element={<MissingPage lang={lang} />} />
         </Route>
       </Routes>
       <ToastViewport />
     </>
   )
-}
-
-function NotConnectedPage({ lang }) {
-  const transport = kind === 'transport'
-  const text = lang === 'hi'
-    ? {
-      title: 'परिवहन',
-      body: 'यह अनुभाग अभी वास्तविक API डेटा नहीं दिखाता।',
-      link: 'मार्केटप्लेस खोलें'
-    }
-    : {
-      title: 'Transport',
-      body: 'This section is not connected to live API data yet.',
-      link: 'Open marketplace'
-    }
-  return <EmptyState title={text.title} description={text.body} action={<Link className="button-outline" to="/marketplace/listings">{text.link}</Link>} />
 }
 
 export default function AppRoutes() {
