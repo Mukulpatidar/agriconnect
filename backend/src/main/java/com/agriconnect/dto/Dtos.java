@@ -13,8 +13,22 @@ public final class Dtos {
    @NotNull Role role,@NotBlank String district,String village,String preferredLanguage,String businessName,String businessLocation,String cropsPurchased,String serviceAreas){}
  public record LoginRequest(@Email @NotBlank String email,@NotBlank String password){}
  public record AuthResponse(String token,String email,String name,Role role){}
- public record UserResponse(Long id,String name,String email,String mobile,Role role,String district,String village,String businessName,String businessLocation,String cropsPurchased,String serviceAreas,boolean phoneVerified,VerificationStatus verificationStatus,ContactVisibility contactVisibility){
-   public static UserResponse from(User u){return new UserResponse(u.getId(),u.getName(),u.getEmail(),u.getMobile(),u.getRole(),u.getDistrict(),u.getVillage(),u.getBusinessName(),u.getBusinessLocation(),u.getCropsPurchased(),u.getServiceAreas(),u.getPhoneVerified(),u.getVerificationStatus(),u.getContactVisibility());}}
+ public record UserResponse(Long id,String name,String email,String mobile,Role role,String district,String village,
+   String state,String preferredLanguage,String businessName,String businessLocation,String cropsPurchased,
+   String serviceAreas,String vehicleTypes,boolean phoneVerified,VerificationStatus verificationStatus,
+   ContactVisibility contactVisibility,boolean contactSharing){
+   public static UserResponse from(User u){return new UserResponse(u.getId(),u.getName(),u.getEmail(),u.getMobile(),
+    u.getRole(),u.getDistrict(),u.getVillage(),u.getState(),u.getPreferredLanguage(),u.getBusinessName(),
+    u.getBusinessLocation(),u.getCropsPurchased(),u.getServiceAreas(),u.getVehicleTypes(),u.getPhoneVerified(),
+    u.getVerificationStatus(),u.getContactVisibility(),u.getContactVisibility()!=ContactVisibility.HIDDEN);}}
+ public record ProfileUpdateRequest(@NotBlank @Size(max=255) String name,
+   @NotBlank @Pattern(regexp="^[6-9]\\d{9}$",message="enter a valid 10-digit Indian mobile number") String mobile,
+   @Size(max=255) String village,@NotBlank @Size(max=255) String district,@Size(max=120) String state,
+   @NotBlank @Size(max=50) String preferredLanguage,@NotNull Boolean contactSharing,
+   @Size(max=255) String businessName,@Size(max=255) String businessLocation,
+   @Size(max=500) String cropsPurchased,@Size(max=500) String serviceAreas,@Size(max=500) String vehicleTypes){}
+ public record PasswordChangeRequest(@NotBlank String currentPassword,
+   @NotBlank @Size(min=8,message="new password must be at least 8 characters") String newPassword){}
  public record ListingRequest(@NotBlank String cropName,@Positive BigDecimal quantityQuintals,
    @PositiveOrZero BigDecimal expectedPricePerQuintal,String qualityNotes,
    @DecimalMin("0") @DecimalMax("100") BigDecimal moisturePercent,@NotBlank String district,
@@ -35,14 +49,26 @@ public final class Dtos {
    BigDecimal minPricePerQuintal,BigDecimal maxPricePerQuintal,BigDecimal modalPricePerQuintal,String source){
    public static MandiPriceResponse from(MandiPrice m){return new MandiPriceResponse(m.getId(),m.getCropName(),m.getMandiName(),m.getDistrict(),m.getState(),m.getPriceDate(),m.getMinPricePerQuintal(),m.getMaxPricePerQuintal(),m.getModalPricePerQuintal(),m.getSource());}}
  public record MatchResponse(Long listingId,Long requirementId,String cropName,int score,List<String> reasons){}
- public record DealRequest(@NotNull Long farmerId,@NotNull Long buyerId,@NotBlank String cropName,
-   @Positive BigDecimal quantityQuintals,@Positive BigDecimal agreedPricePerQuintal,String deliveryLocation,
-   LocalDate expectedDeliveryDate,LocalDate paymentDueDate){}
+ public record DealRequest(@NotNull Long farmerId,@NotNull Long buyerId,@NotBlank @Size(max=120) String cropName,
+   @NotNull @Positive BigDecimal quantityQuintals,@NotNull @Positive BigDecimal agreedPricePerQuintal,
+   @Size(max=500) String qualityNotes,@DecimalMin("0") @DecimalMax("100") BigDecimal moisturePercent,
+   @Size(max=300) String deliveryLocation,LocalDate expectedDeliveryDate,LocalDate paymentDueDate,
+   @Size(max=500) String paymentTerms){}
+ public record DealFromOfferRequest(@Size(max=500) String qualityNotes,
+   @DecimalMin("0") @DecimalMax("100") BigDecimal moisturePercent,@Size(max=300) String deliveryLocation,
+   LocalDate expectedDeliveryDate,LocalDate paymentDueDate,@Size(max=500) String paymentTerms){}
+ public record DealStatusRequest(@NotNull DealStatus status){}
  public record DealResponse(Long id,Long farmerId,String farmerName,Long buyerId,String buyerName,String cropName,
-   BigDecimal quantityQuintals,BigDecimal agreedPricePerQuintal,BigDecimal totalAmount,String deliveryLocation,
-   LocalDate expectedDeliveryDate,LocalDate paymentDueDate,DealStatus status,PaymentStatus paymentStatus){
-   public static DealResponse from(Deal d){return new DealResponse(d.getId(),d.getFarmer().getId(),d.getFarmer().getName(),d.getBuyer().getId(),d.getBuyer().getName(),d.getCropName(),d.getQuantityQuintals(),d.getAgreedPricePerQuintal(),d.getQuantityQuintals().multiply(d.getAgreedPricePerQuintal()),d.getDeliveryLocation(),d.getExpectedDeliveryDate(),d.getPaymentDueDate(),d.getStatus(),d.getPaymentStatus());}}
- public record PaymentStatusRequest(@NotNull PaymentStatus paymentStatus){}
+   BigDecimal quantityQuintals,BigDecimal agreedPricePerQuintal,BigDecimal totalAmount,String qualityNotes,
+   BigDecimal moisturePercent,String deliveryLocation,LocalDate expectedDeliveryDate,LocalDate paymentDueDate,
+   String paymentTerms,boolean farmerConfirmed,boolean buyerConfirmed,Long acceptedOfferId,DealStatus status,
+   PaymentStatus paymentStatus){
+   public static DealResponse from(Deal d){return new DealResponse(d.getId(),d.getFarmer().getId(),d.getFarmer().getName(),
+    d.getBuyer().getId(),d.getBuyer().getName(),d.getCropName(),d.getQuantityQuintals(),d.getAgreedPricePerQuintal(),
+    d.getQuantityQuintals().multiply(d.getAgreedPricePerQuintal()),d.getQualityNotes(),d.getMoisturePercent(),
+    d.getDeliveryLocation(),d.getExpectedDeliveryDate(),d.getPaymentDueDate(),d.getPaymentTerms(),
+    d.isFarmerConfirmed(),d.isBuyerConfirmed(),d.getAcceptedOffer()==null?null:d.getAcceptedOffer().getId(),
+    d.getStatus(),d.getPaymentStatus());}}
  public record CropSeasonRequest(@NotBlank String cropName,@NotBlank String seasonLabel,
    @PositiveOrZero BigDecimal estimatedRevenue,@PositiveOrZero BigDecimal actualRevenue){}
  public record CropSeasonResponse(Long id,String cropName,String seasonLabel,BigDecimal estimatedRevenue,BigDecimal actualRevenue){
@@ -65,10 +91,11 @@ public final class Dtos {
    public static OfferResponse from(Offer o){return new OfferResponse(o.getId(),o.getFromUser().getId(),o.getFromUser().getName(),o.getToUser().getId(),o.getToUser().getName(),o.getCropName(),o.getQuantityQuintals(),o.getPricePerQuintal(),o.getMessage(),o.getParentOffer()==null?null:o.getParentOffer().getId(),o.getListing()==null?null:o.getListing().getId(),o.getRequirement()==null?null:o.getRequirement().getId(),o.getStatus());}}
  public record CounterOfferRequest(@NotNull @Positive BigDecimal pricePerQuintal,
    @Positive BigDecimal quantityQuintals,@Size(max=500) String message){}
- public record DealPaymentRequest(@Positive BigDecimal amount,LocalDate paymentDate,String method,String note){}
+ public record DealPaymentRequest(@NotNull @Positive BigDecimal amount,@NotNull LocalDate paymentDate,
+   @Size(max=100) String method,@Size(max=500) String note){}
  public record DealPaymentResponse(Long id,BigDecimal amount,LocalDate paymentDate,String method,String note){
    public static DealPaymentResponse from(DealPayment p){return new DealPaymentResponse(p.getId(),p.getAmount(),p.getPaymentDate(),p.getMethod(),p.getNote());}}
- public record ConnectionRequest(@NotNull Long connectionUserId,String note){}
+ public record ConnectionRequest(@NotNull Long connectionUserId,@Size(max=500) String note){}
  public record ConnectionResponse(Long id,Long connectionUserId,String connectionName,Role connectionRole,String district,String note){}
  public record FertilizerRequest(@NotBlank String fertilizerName,String quantity,@PositiveOrZero BigDecimal cost,LocalDate applicationDate,String observation){}
  public record FertilizerResponse(Long id,String fertilizerName,String quantity,BigDecimal cost,LocalDate applicationDate,String observation){

@@ -1,8 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { Mic, Sprout } from 'lucide-react'
 import { useAuth } from './auth/AuthContext.jsx'
-import MarketplacePage from './marketplace/MarketplacePage.jsx'
+import AppRoutes from './AppRoutes.jsx'
+import MarketplaceHub from './marketplace/MarketplaceHub.jsx'
 import MatchingPage from './marketplace/MatchingPage.jsx'
 import OffersPage from './offers/OffersPage.jsx'
+import DealsPage from './deals/DealsPage.jsx'
+import HistoryPage from './deals/HistoryPage.jsx'
+import ProfilePage from './profile/ProfilePage.jsx'
 
 // AgriConnect (working title, temporary name)
 // Demo mode: runs standalone with SAMPLE data when backend is absent.
@@ -113,7 +118,7 @@ function DemoApp() {
     <div className="app">
       <header>
         <div>
-          <h1>🌾 AgriConnect</h1>
+          <h1 className="demo-brand"><Sprout aria-hidden="true" size={28} />AgriConnect</h1>
           <p className="subtitle">Direct Farmer–Buyer Marketplace & Farm Management (working title)</p>
         </div>
         <button className="lang" onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}>
@@ -248,7 +253,7 @@ function DemoApp() {
             <h3>Voice / text expense entry</h3>
             <p className="hint">Speak or type, check parsed details, then confirm. Never auto-saved.</p>
             <input className="search" value={voiceText} onChange={e => setVoiceText(e.target.value)} />
-            <button onClick={startVoice}>🎙 Speak</button>{' '}
+            <button onClick={startVoice}><Mic aria-hidden="true" size={17} /> Speak</button>{' '}
             <button onClick={() => setParsed(parseVoiceExpense(voiceText))}>Parse expense</button>
             {parsed && (
               <div className="parsed">
@@ -366,16 +371,34 @@ const AUTH_COPY = {
   }
 }
 
-const REAL_TABS = ['listings', 'requirements', 'matches', 'offers', 'mandi', 'deals', 'farm', 'transport', 'admin']
-const TAB_LABELS = {
-  en: ['Crop Listings', 'Buyer Requirements', 'Matches', 'Private Offers', 'Mandi Prices', 'Deals & Offers', 'Farm Records', 'Transport', 'Admin'],
-  hi: ['फसल सूची', 'खरीदार की मांग', 'मिलान', 'निजी प्रस्ताव', 'मंडी भाव', 'सौदे और ऑफर', 'खेत का हिसाब', 'परिवहन', 'व्यवस्थापक']
+const ROLE_TABS = {
+  FARMER: ['marketplace', 'matches', 'offers', 'deals', 'farm', 'transport', 'profile'],
+  BUYER: ['marketplace', 'matches', 'offers', 'deals', 'transport', 'profile'],
+  TRANSPORT_PROVIDER: ['transport', 'deals', 'profile'],
+  ADMIN: ['admin', 'profile']
+}
+const HOME_TAB = {
+  FARMER: 'marketplace',
+  BUYER: 'marketplace',
+  TRANSPORT_PROVIDER: 'transport',
+  ADMIN: 'admin'
+}
+const NAV_LABELS = {
+  en: {
+    marketplace: 'Marketplace', matches: 'Matches', offers: 'Offers', deals: 'Deals',
+    farm: 'Farm Records', transport: 'Transport', admin: 'Admin', profile: 'Profile'
+  },
+  hi: {
+    marketplace: 'मार्केटप्लेस', matches: 'मिलान', offers: 'प्रस्ताव', deals: 'सौदे',
+    farm: 'खेत का हिसाब', transport: 'परिवहन', admin: 'व्यवस्थापक', profile: 'प्रोफ़ाइल'
+  }
 }
 
 function RealApp() {
   const { user, loading, error: sessionError, setError, login, register, logout } = useAuth()
   const [lang, setLang] = useState(() => localStorage.getItem('agriconnect.language') || 'en')
-  const [tab, setTab] = useState('listings')
+  const [tab, setTab] = useState('auth')
+  const [dealsSection, setDealsSection] = useState('deals')
   const [mode, setMode] = useState('login')
   const [role, setRole] = useState('FARMER')
   const [busy, setBusy] = useState(false)
@@ -387,6 +410,30 @@ function RealApp() {
     localStorage.setItem('agriconnect.language', next)
     setLang(next)
   }
+
+  function navigate(name) {
+    if (name === 'deals') setDealsSection('deals')
+    setTab(name)
+  }
+
+  function changeProfileLanguage(value) {
+    localStorage.setItem('agriconnect.language', value)
+    setLang(value)
+  }
+
+  function signOut() {
+    logout()
+    setTab('auth')
+  }
+
+  useEffect(() => {
+    if (!user) {
+      if (tab !== 'auth') setTab('auth')
+      return
+    }
+    const allowedTabs = ROLE_TABS[user.role] || ['profile']
+    if (!allowedTabs.includes(tab)) setTab(HOME_TAB[user.role] || 'profile')
+  }, [tab, user])
 
   async function submit(event) {
     event.preventDefault()
@@ -416,9 +463,8 @@ function RealApp() {
     }
 
     try {
-      if (mode === 'login') await login(values)
-      else await register(values)
-      setTab('listings')
+      const result = mode === 'login' ? await login(values) : await register(values)
+      setTab(HOME_TAB[result.role] || 'profile')
     } catch (requestError) {
       setErrorMessage(requestError.message || copy.serverIssue)
     } finally {
@@ -426,31 +472,32 @@ function RealApp() {
     }
   }
 
-  const visibleTabs = REAL_TABS.filter(name => name !== 'admin' || user?.role === 'ADMIN')
-  const protectedTab = tab !== 'auth'
-  const isAdminDenied = tab === 'admin' && user?.role !== 'ADMIN'
+  const visibleTabs = user ? (ROLE_TABS[user.role] || ['profile']) : []
+  const navLabels = NAV_LABELS[lang] || NAV_LABELS.en
 
   return (
     <div className="app">
       <header>
         <div>
-          <h1>🌾 AgriConnect</h1>
+          <h1 className="demo-brand"><Sprout aria-hidden="true" size={28} />AgriConnect</h1>
           <p className="subtitle">Direct Farmer–Buyer Marketplace</p>
         </div>
         <div className="header-actions">
           <button className="lang" onClick={changeLanguage}>{lang === 'en' ? 'हिंदी' : 'English'}</button>
-          {user && <button className="secondary-button" onClick={logout}>{copy.logout}</button>}
+          {user && <span className="account-summary">{user.name} · {user.role}</span>}
+          {user && <button className="secondary-button" onClick={() => navigate('profile')}>{navLabels.profile}</button>}
+          {user && <button className="secondary-button" onClick={signOut}>{copy.logout}</button>}
         </div>
       </header>
       <div className="api-mode-banner">{copy.sampleSafety}</div>
       {sessionError && <div className="error-state" role="alert">{sessionError}</div>}
       <nav aria-label="Main navigation">
-        {visibleTabs.map((name, index) => (
-          <button key={name} className={tab === name ? 'active' : ''} onClick={() => setTab(name)}>
-            {TAB_LABELS[lang][index]}
+        {visibleTabs.map(name => (
+          <button key={name} className={tab === name ? 'active' : ''} onClick={() => navigate(name)}>
+            {navLabels[name]}
           </button>
         ))}
-        {!user && <button className={tab === 'auth' ? 'active' : ''} onClick={() => setTab('auth')}>{copy.login}</button>}
+        {!user && <button className={tab === 'auth' ? 'active' : ''} onClick={() => navigate('auth')}>{copy.login}</button>}
       </nav>
 
       {loading ? (
@@ -506,19 +553,18 @@ function RealApp() {
             </p>
           </form>
         </section>
-      ) : !user && protectedTab ? (
-        <section className="card empty-state">
-          <h2>{copy.protected}</h2>
-          <button onClick={() => setTab('auth')}>{copy.login}</button>
-        </section>
-      ) : isAdminDenied ? (
-        <section className="card error-state" role="alert">{copy.adminOnly}</section>
-      ) : tab === 'listings' || tab === 'requirements' ? (
-        <MarketplacePage kind={tab} lang={lang} user={user} />
+      ) : tab === 'marketplace' && user ? (
+        <MarketplaceHub lang={lang} user={user} />
       ) : tab === 'matches' ? (
         <MatchingPage lang={lang} user={user} />
       ) : tab === 'offers' ? (
         <OffersPage lang={lang} user={user} />
+      ) : tab === 'deals' ? (
+        dealsSection === 'history'
+          ? <HistoryPage lang={lang} user={user} onBack={() => setDealsSection('deals')} />
+          : <DealsPage lang={lang} user={user} onShowHistory={() => setDealsSection('history')} />
+      ) : tab === 'profile' && user ? (
+        <ProfilePage lang={lang} onLanguageChange={changeProfileLanguage} />
       ) : user ? (
         <section className="card">
           <h2>{copy.welcome}, {user.name}</h2>
@@ -538,5 +584,5 @@ function RealApp() {
 }
 
 export default function App() {
-  return import.meta.env.VITE_DEMO_MODE === 'true' ? <DemoApp /> : <RealApp />
+  return import.meta.env.VITE_DEMO_MODE === 'true' ? <DemoApp /> : <AppRoutes />
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import client from '../api/client.js'
+import { notifyToast } from '../ui/DesignSystem.jsx'
 
 const COPY = {
   en: {
@@ -37,8 +38,10 @@ export default function PrivateOfferForm({ targetType, targetId, toUserId, cropN
         ...(targetType === 'listing' ? { listingId: targetId } : { requirementId: targetId })
       })
       setSent(true)
+      notifyToast('success', copy.sent)
     } catch (requestError) {
       setError(requestError.message || 'Could not send this offer.')
+      notifyToast('error', requestError.message || 'Could not send this offer.')
     } finally {
       setBusy(false)
     }

@@ -7,5 +7,6 @@ public interface BuyerRequirementRepository extends JpaRepository<BuyerRequireme
  Page<BuyerRequirement> findByCropNameContainingIgnoreCaseAndDeliveryDistrictContainingIgnoreCaseAndStatus(
    String crop,String district,RequirementStatus status,Pageable pageable);
  Page<BuyerRequirement> findByBuyer_Id(Long buyerId,Pageable pageable);
+ List<BuyerRequirement> findAllByBuyer_Id(Long buyerId);
  List<BuyerRequirement> findByStatusAndCropNameIgnoreCase(RequirementStatus s,String crop);
 }

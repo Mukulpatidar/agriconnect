@@ -13,6 +13,9 @@ export function AuthProvider({ children }) {
     setUser(null)
     setError('')
   }, [])
+  const updateCurrentUser = useCallback(profile => {
+    setUser(profile)
+  }, [])
 
   useEffect(() => {
     const onUnauthorized = () => {
@@ -62,8 +65,8 @@ export function AuthProvider({ children }) {
   const login = useCallback(values => authenticate('/api/auth/login', values), [authenticate])
   const register = useCallback(values => authenticate('/api/auth/register', values), [authenticate])
   const value = useMemo(() => ({
-    user, loading, error, setError, login, register, logout
-  }), [user, loading, error, login, register, logout])
+    user, loading, error, setError, login, register, logout, updateCurrentUser
+  }), [user, loading, error, login, register, logout, updateCurrentUser])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

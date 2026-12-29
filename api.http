@@ -113,13 +113,13 @@ Content-Type: application/json
 
 @requirementId = {{createRequirement.response.body.$.id}}
 
-### 11. Matching for the new listing
+### 11. Matching for the new listing (only its farmer can request these results)
 GET {{base}}/api/matches?listingId={{listingId}}
-Authorization: Bearer {{buyerToken}}
+Authorization: Bearer {{farmerToken}}
 
 ###
 GET {{base}}/api/matches?requirementId={{requirementId}}
-Authorization: Bearer {{farmerToken}}
+Authorization: Bearer {{buyerToken}}
 
 ### 12. Buyer sends a private offer on the listing
 # @name buyerOffer
@@ -175,39 +175,142 @@ Content-Type: application/json
   "status": "AVAILABLE"
 }
 
-### 18. Create a private deal
-# @name createDeal
-POST {{base}}/api/deals
+### 18. Read farmer and buyer IDs for manual deal/connection requests
+# @name farmerProfile
+GET {{base}}/api/auth/me
 Authorization: Bearer {{farmerToken}}
+
+@farmerId = {{farmerProfile.response.body.$.id}}
+
+###
+# @name buyerProfile
+GET {{base}}/api/auth/me
+Authorization: Bearer {{buyerToken}}
+
+@buyerId = {{buyerProfile.response.body.$.id}}
+
+### 19. Create a draft from the accepted counter-offer; acceptance alone did not create it
+# @name createDeal
+POST {{base}}/api/deals/from-offer/{{counterOfferId}}
+Authorization: Bearer {{buyerToken}}
 Content-Type: application/json
 
 {
-  "farmerId": 1,
-  "buyerId": 2,
-  "cropName": "Soybean",
-  "quantityQuintals": 20,
-  "agreedPricePerQuintal": 4580,
+  "qualityNotes": "FAQ",
+  "moisturePercent": 10.5,
   "deliveryLocation": "Indore",
   "expectedDeliveryDate": "2027-01-20",
-  "paymentDueDate": "2027-02-20"
+  "paymentDueDate": "2027-02-20",
+  "paymentTerms": "Two recorded installments"
 }
 
 @dealId = {{createDeal.response.body.$.id}}
 
-### 19. Farmer can view deal payments
-GET {{base}}/api/deals/{{dealId}}/payments
+### 20. Buyer confirms; status remains DRAFT until farmer confirms
+POST {{base}}/api/deals/{{dealId}}/confirm
+Authorization: Bearer {{buyerToken}}
+
+### 21. Farmer confirms; deal becomes AGREED
+POST {{base}}/api/deals/{{dealId}}/confirm
 Authorization: Bearer {{farmerToken}}
 
-### 20. Buyer can view deal payments
+### 22. Move the agreed deal to IN_PROGRESS
+PATCH {{base}}/api/deals/{{dealId}}/status
+Authorization: Bearer {{farmerToken}}
+Content-Type: application/json
+
+{"status":"IN_PROGRESS"}
+
+### 23. Record a partial payment (record-keeping only)
+POST {{base}}/api/deals/{{dealId}}/payments
+Authorization: Bearer {{buyerToken}}
+Content-Type: application/json
+
+{"amount":40000,"paymentDate":"2026-12-29","method":"Cash","note":"First installment"}
+
+### 24. Check computed PARTIALLY_PAID status
+GET {{base}}/api/deals/{{dealId}}
+Authorization: Bearer {{farmerToken}}
+
+### 25. Record the remaining payment (deal value: 18 × ₹4650)
+POST {{base}}/api/deals/{{dealId}}/payments
+Authorization: Bearer {{farmerToken}}
+Content-Type: application/json
+
+{"amount":43700,"paymentDate":"2027-01-01","method":"Bank transfer"}
+
+### 26. Check computed PAID status and payment entries
+GET {{base}}/api/deals/{{dealId}}
+Authorization: Bearer {{buyerToken}}
+
+###
 GET {{base}}/api/deals/{{dealId}}/payments
 Authorization: Bearer {{buyerToken}}
 
-### 21. Transport account cannot view deal - expected 403
-GET {{base}}/api/deals/{{dealId}}/payments
+### 27. Farmer saves buyer as a private repeat connection
+# @name saveConnection
+POST {{base}}/api/connections
+Authorization: Bearer {{farmerToken}}
+Content-Type: application/json
+
+{"connectionUserId":{{buyerId}},"note":"Saved after deal"}
+
+@connectionId = {{saveConnection.response.body.$.id}}
+
+### 28. Past deals with this saved connection
+GET {{base}}/api/connections/{{connectionId}}/deals
+Authorization: Bearer {{farmerToken}}
+
+### 29. Farmer's private deal list
+GET {{base}}/api/deals/mine
+Authorization: Bearer {{farmerToken}}
+
+### 30. Farmer's private saved connections
+GET {{base}}/api/connections/mine
+Authorization: Bearer {{farmerToken}}
+
+### 31. Private transaction history for the current user
+GET {{base}}/api/history/mine
+Authorization: Bearer {{farmerToken}}
+
+### 32. Remove the saved connection
+DELETE {{base}}/api/connections/{{connectionId}}
+Authorization: Bearer {{farmerToken}}
+
+### 33. Transport account cannot view private deal details - expected 403
+GET {{base}}/api/deals/{{dealId}}
 Authorization: Bearer {{transportToken}}
 
-### 22. OTP stub request
+### 34. OTP stub request
 POST {{base}}/api/auth/otp/request
 Content-Type: application/json
 
 {"mobile":"9876543210"}
+
+### 35. Read own profile
+GET {{base}}/api/users/me
+Authorization: Bearer {{farmerToken}}
+
+### 36. Update own profile; extra role/email values are ignored and remain unchanged
+PUT {{base}}/api/users/me
+Authorization: Bearer {{farmerToken}}
+Content-Type: application/json
+
+{
+  "name": "Step 2 Farmer",
+  "mobile": "9876543299",
+  "village": "Test Village",
+  "district": "Indore",
+  "state": "Madhya Pradesh",
+  "preferredLanguage": "Hindi",
+  "contactSharing": false,
+  "role": "ADMIN",
+  "email": "not-allowed@example.com"
+}
+
+### 37. Wrong current password is rejected (expected 400)
+PUT {{base}}/api/users/me/password
+Authorization: Bearer {{farmerToken}}
+Content-Type: application/json
+
+{"currentPassword":"incorrect","newPassword":"NewPassword@123"}

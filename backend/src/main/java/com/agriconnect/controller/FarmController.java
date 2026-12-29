@@ -24,5 +24,5 @@ public class FarmController {
  @GetMapping("/crop-seasons/{id}/treatments") List<TreatmentResponse> treatments(@PathVariable Long id){return farm.treatmentsOf(id);}
  /** Voice expense entry (PDF 5.3): parse only, farmer confirms before saving via expenses endpoint. */
  @PostMapping("/voice-expense/parse") VoiceParseResponse parseVoice(@Valid @RequestBody VoiceParseRequest r){
-  return VoiceExpenseParser.parse(r.transcript());}
+  return farm.parseVoice(r);}
 }

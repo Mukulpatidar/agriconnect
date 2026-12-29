@@ -3,9 +3,9 @@ services:
     image: mysql:8.0
     environment:
       MYSQL_DATABASE: agriconnect
-      MYSQL_USER: agriconnect
-      MYSQL_PASSWORD: ${DB_PASSWORD:-change-me}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root-change-me}
+      MYSQL_USER: ${DB_USERNAME:?Set DB_USERNAME in the local .env file}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the local .env file}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in the local .env file}
     volumes: [mysql-data:/var/lib/mysql]
     healthcheck:
       test: ["CMD","mysqladmin","ping","-h","localhost"]
@@ -20,11 +20,11 @@ services:
     restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: prod
-      DB_URL: jdbc:mysql://mysql:3306/agriconnect?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata
-      DB_USERNAME: ${DB_USERNAME:-agriconnect}
-      DB_PASSWORD: ${DB_PASSWORD:-change-me}
-      DB_DRIVER: com.mysql.cj.jdbc.Driver
-      JWT_SECRET: ${JWT_SECRET}
+      DB_URL: ${DB_URL:?Set DB_URL in the local .env file}
+      DB_USERNAME: ${DB_USERNAME:?Set DB_USERNAME in the local .env file}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the local .env file}
+      DB_DRIVER: ${DB_DRIVER:-com.mysql.cj.jdbc.Driver}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the local .env file}
       JWT_EXPIRY_MS: ${JWT_EXPIRY_MS:-86400000}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
     ports: ["8080:8080"]

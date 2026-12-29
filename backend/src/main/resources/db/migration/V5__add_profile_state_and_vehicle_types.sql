@@ -1,0 +1,3 @@
+ALTER TABLE users
+    ADD COLUMN state VARCHAR(120) NULL,
+    ADD COLUMN vehicle_types VARCHAR(500) NULL;

@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
+import { ArrowRight, HandCoins } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import client from '../api/client.js'
+import { EmptyState, SkeletonGrid, StatusBadge, notifyToast } from '../ui/DesignSystem.jsx'
 
 const COPY = {
   en: {
@@ -10,7 +13,8 @@ const COPY = {
     cancel: 'Cancel', working: 'Updating…', retry: 'Try again', counterPrice: 'Counter price / quintal',
     counterQuantity: 'Counter quantity (quintals)', accepted: 'Offer accepted. No deal was created; both parties can confirm a deal separately.',
     noBidding: 'Offers are visible only to their participants. There is no public bidding.',
-    sentNotice: 'Offer sent.', rejected: 'Offer rejected.', counterSent: 'Counter-offer sent.'
+    sentNotice: 'Offer sent.', rejected: 'Offer rejected.', counterSent: 'Counter-offer sent.',
+    marketplace: 'Open marketplace', counterOf: 'Counter-offer'
   },
   hi: {
     title: 'निजी प्रस्ताव', loading: 'आपके प्रस्ताव लोड हो रहे हैं…', empty: 'अभी कोई भेजा या मिला प्रस्ताव नहीं है।',
@@ -20,12 +24,9 @@ const COPY = {
     cancel: 'रद्द करें', working: 'अपडेट हो रहा है…', retry: 'फिर कोशिश करें', counterPrice: 'जवाबी भाव / क्विंटल',
     counterQuantity: 'जवाबी मात्रा (क्विंटल)', accepted: 'प्रस्ताव स्वीकार हुआ। सौदा नहीं बना; दोनों पक्ष अलग से सौदे की पुष्टि कर सकते हैं।',
     noBidding: 'प्रस्ताव केवल प्रतिभागियों को दिखते हैं। कोई सार्वजनिक बोली नहीं है।',
-    sentNotice: 'प्रस्ताव भेजा गया।', rejected: 'प्रस्ताव अस्वीकार हुआ।', counterSent: 'जवाबी प्रस्ताव भेजा गया।'
+    sentNotice: 'प्रस्ताव भेजा गया।', rejected: 'प्रस्ताव अस्वीकार हुआ।', counterSent: 'जवाबी प्रस्ताव भेजा गया।',
+    marketplace: 'मार्केटप्लेस खोलें', counterOf: 'जवाबी प्रस्ताव'
   }
-}
-
-function displayStatus(value) {
-  return String(value || '').replaceAll('_', ' ').toLowerCase()
 }
 
 export default function OffersPage({ lang, user }) {
@@ -62,10 +63,12 @@ export default function OffersPage({ lang, user }) {
     try {
       await client.post(`/api/offers/${offer.id}/${action}`)
       setNotice(action === 'accept' ? copy.accepted : copy.rejected)
+      notifyToast('success', action === 'accept' ? copy.accepted : copy.rejected)
       setActiveCounterId(null)
       setRefresh(value => value + 1)
     } catch (requestError) {
       setError(requestError.message || 'Could not update this offer.')
+      notifyToast('error', requestError.message || 'Could not update this offer.')
     } finally {
       setBusyId(null)
     }
@@ -83,10 +86,12 @@ export default function OffersPage({ lang, user }) {
         message: counterMessage.trim() || null
       })
       setNotice(copy.counterSent)
+      notifyToast('success', copy.counterSent)
       setActiveCounterId(null)
       setRefresh(value => value + 1)
     } catch (requestError) {
       setError(requestError.message || 'Could not send this counter-offer.')
+      notifyToast('error', requestError.message || 'Could not send this counter-offer.')
     } finally {
       setBusyId(null)
     }
@@ -98,8 +103,9 @@ export default function OffersPage({ lang, user }) {
       <p className="hint">{copy.noBidding}</p>
       {notice && <p className="notice" role="status">{notice}</p>}
       {error && <div className="error-state" role="alert">{error} <button type="button" onClick={() => setRefresh(value => value + 1)}>{copy.retry}</button></div>}
-      {loading ? <p className="loading-state" role="status">{copy.loading}</p> : offers.length === 0 ? (
-        <div className="card empty-state">{copy.empty}</div>
+      {loading ? <SkeletonGrid count={3} /> : offers.length === 0 ? (
+        <EmptyState title={copy.empty} icon={HandCoins}
+          action={<Link className="button-outline" to="/marketplace/listings">{copy.marketplace}<ArrowRight size={17} /></Link>} />
       ) : (
         <div className="grid">
           {offers.map(offer => {
@@ -112,12 +118,12 @@ export default function OffersPage({ lang, user }) {
               <article className="card offer-card" key={offer.id}>
                 <div className="marketplace-card-heading">
                   <h3>{offer.cropName} · {incoming ? copy.received : copy.sent}</h3>
-                  <span className="status-pill">{displayStatus(offer.status)}</span>
+                  <StatusBadge value={offer.status} lang={lang} />
                 </div>
                 <p>{incoming ? offer.fromName : offer.toName} · {target}</p>
                 <p>{copy.quantity}: {offer.quantityQuintals} · {copy.price}: ₹{Number(offer.pricePerQuintal).toLocaleString('en-IN')}</p>
                 {offer.message && <p>{copy.message}: {offer.message}</p>}
-                {offer.parentOfferId && <p className="hint">Counter-offer · #{offer.parentOfferId}</p>}
+                {offer.parentOfferId && <p className="hint">{copy.counterOf} · #{offer.parentOfferId}</p>}
                 {canRespond && (
                   <div className="market-actions">
                     <button type="button" disabled={busyId === offer.id} onClick={() => respond(offer, 'accept')}>{copy.accept}</button>

@@ -7,10 +7,12 @@ public class DealPayment {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="deal_id",nullable=false)
  private Deal deal;
- @Column(nullable=false)
+ @Column(nullable=false,precision=12,scale=2)
  private BigDecimal amount;
  private LocalDate paymentDate;
+ @Column(length=100)
  private String method;
+ @Column(length=500)
  private String note;
  public DealPayment() {}
  public Long getId(){return id;} public void setId(Long id){this.id=id;}

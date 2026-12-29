@@ -24,13 +24,13 @@ public class MarketplaceService {
    .map(ListingResponse::from);}
  @Transactional(readOnly=true) public Page<ListingResponse> myListings(Pageable pageable){
   User me=current.require();
-  if(me.getRole()!=Role.FARMER&&me.getRole()!=Role.ADMIN)
+  if(me.getRole()!=Role.FARMER)
    throw ApiException.forbidden("Only farmers can view their listings");
   return listings.findByFarmer_Id(me.getId(),pageable).map(ListingResponse::from);}
  @Transactional(readOnly=true) public ListingResponse getListing(Long id){return ListingResponse.from(findListing(id));}
  @Transactional public ListingResponse createListing(ListingRequest r){
   User farmer=current.require();
-  if(farmer.getRole()!=Role.FARMER&&farmer.getRole()!=Role.ADMIN)
+  if(farmer.getRole()!=Role.FARMER)
    throw ApiException.forbidden("Only farmers can create crop listings");
   CropListing l=new CropListing(); apply(l,r); l.setFarmer(farmer);
   return ListingResponse.from(listings.save(l));}
@@ -58,13 +58,13 @@ public class MarketplaceService {
    .map(RequirementResponse::from);}
  @Transactional(readOnly=true) public Page<RequirementResponse> myRequirements(Pageable pageable){
   User me=current.require();
-  if(me.getRole()!=Role.BUYER&&me.getRole()!=Role.ADMIN)
+  if(me.getRole()!=Role.BUYER)
    throw ApiException.forbidden("Only buyers can view their requirements");
   return requirements.findByBuyer_Id(me.getId(),pageable).map(RequirementResponse::from);}
  @Transactional(readOnly=true) public RequirementResponse getRequirement(Long id){return RequirementResponse.from(findRequirement(id));}
  @Transactional public RequirementResponse createRequirement(RequirementRequest r){
   User buyer=current.require();
-  if(buyer.getRole()!=Role.BUYER&&buyer.getRole()!=Role.ADMIN)
+  if(buyer.getRole()!=Role.BUYER)
    throw ApiException.forbidden("Only buyers can post purchase requirements");
   BuyerRequirement q=new BuyerRequirement(); apply(q,r); q.setBuyer(buyer);
   return RequirementResponse.from(requirements.save(q));}
@@ -86,12 +86,18 @@ public class MarketplaceService {
  // ---- matching (PDF 3.3) ----
  public List<MatchResponse> matchesForListing(Long listingId){
   CropListing l=findListing(listingId);
+  User me=current.require();
+  if(me.getRole()!=Role.FARMER||!l.getFarmer().getId().equals(me.getId()))
+   throw ApiException.forbidden("Only the listing's farmer can view its matches");
   return requirements.findByStatusAndCropNameIgnoreCase(RequirementStatus.OPEN,l.getCropName()).stream()
    .map(r->{var s=MatchingScorer.score(l,r);
      return new MatchResponse(l.getId(),r.getId(),l.getCropName(),s.score(),s.reasons());})
    .filter(m->m.score()>0).sorted((a,b)->Integer.compare(b.score(),a.score())).toList();}
  public List<MatchResponse> matchesForRequirement(Long requirementId){
   BuyerRequirement r=findRequirement(requirementId);
+  User me=current.require();
+  if(me.getRole()!=Role.BUYER||!r.getBuyer().getId().equals(me.getId()))
+   throw ApiException.forbidden("Only the requirement's buyer can view its matches");
   return listings.findByStatusAndCropNameIgnoreCase(ListingStatus.AVAILABLE,r.getCropName()).stream()
    .map(l->{var s=MatchingScorer.score(l,r);
      return new MatchResponse(l.getId(),r.getId(),l.getCropName(),s.score(),s.reasons());})

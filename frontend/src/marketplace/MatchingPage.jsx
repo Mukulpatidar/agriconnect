@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
+import { ArrowRight, Check, Sprout } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import client from '../api/client.js'
 import PrivateOfferForm from '../offers/PrivateOfferForm.jsx'
+import { EmptyState, SkeletonGrid } from '../ui/DesignSystem.jsx'
 
 const COPY = {
   en: {
@@ -12,7 +15,7 @@ const COPY = {
     contactUnavailable: 'Contact details are unavailable.', call: 'Call', whatsapp: 'WhatsApp',
     noRole: 'Matching is available for farmer and buyer accounts only.',
     privateNote: 'Offers are optional and private. You can contact the other party directly instead.',
-    quintals: 'quintals'
+    quintals: 'quintals', createRecord: 'Create a record', percent: 'of 100'
   },
   hi: {
     title: 'समझाए जा सकने वाले मिलान', select: 'अपना रिकॉर्ड चुनें', loading: 'रैंक किए गए मिलान खोज रहे हैं…',
@@ -23,7 +26,7 @@ const COPY = {
     contactUnavailable: 'संपर्क जानकारी उपलब्ध नहीं है।', call: 'कॉल', whatsapp: 'WhatsApp',
     noRole: 'मिलान केवल किसान और खरीदार खातों के लिए उपलब्ध है।',
     privateNote: 'प्रस्ताव वैकल्पिक और निजी हैं। आप इसके बजाय सीधे संपर्क कर सकते हैं।',
-    quintals: 'क्विंटल'
+    quintals: 'क्विंटल', createRecord: 'रिकॉर्ड बनाएँ', percent: 'में से'
   }
 }
 
@@ -131,7 +134,7 @@ export default function MatchingPage({ lang, user }) {
     }
   }
 
-  if (!supportedRole) return <section className="card empty-state">{copy.noRole}</section>
+  if (!supportedRole) return <EmptyState title={copy.noRole} icon={Sprout} />
 
   const selected = records.find(record => String(record.id) === selectedId)
   const selectRecord = farmerMode ? {
@@ -149,8 +152,9 @@ export default function MatchingPage({ lang, user }) {
       <div className="market-toolbar"><h2>{copy.title}</h2></div>
       <p className="hint">{copy.privateNote}</p>
       {recordsError && <div className="error-state" role="alert">{recordsError} <button type="button" onClick={() => setRefreshMine(value => value + 1)}>{copy.retry}</button></div>}
-      {loadingMine ? <p className="loading-state" role="status">{copy.loadingMine}</p> : records.length === 0 ? (
-        <div className="card empty-state">{copy.emptyMine}</div>
+      {loadingMine ? <SkeletonGrid count={2} /> : records.length === 0 ? (
+        <EmptyState title={copy.emptyMine} icon={Sprout}
+          action={<Link className="button-primary" to={farmerMode ? '/marketplace/listings' : '/marketplace/requirements'}>{copy.createRecord}<ArrowRight size={17} /></Link>} />
       ) : (
         <>
           <label className="record-selector">{copy.select}
@@ -164,8 +168,8 @@ export default function MatchingPage({ lang, user }) {
           </label>
           {selected && <p className="hint">{selectRecord.label}: {selectRecord.title} · {selectRecord.quantity} {copy.quintals}</p>}
           {matchesError && <div className="error-state" role="alert">{matchesError} <button type="button" onClick={() => setRefreshMatches(value => value + 1)}>{copy.retry}</button></div>}
-          {loadingMatches ? <p className="loading-state" role="status">{copy.loading}</p> : matchesError ? null : matches.length === 0 ? (
-            <div className="card empty-state">{copy.emptyMatches}</div>
+          {loadingMatches ? <SkeletonGrid count={3} /> : matchesError ? null : matches.length === 0 ? (
+            <EmptyState title={copy.emptyMatches} icon={Sprout} />
           ) : (
             <div className="grid">
               {matches.map((match, index) => {
@@ -178,14 +182,20 @@ export default function MatchingPage({ lang, user }) {
                 const targetId = other.id
                 return (
                   <article className="card match-card" key={`${match.listingId}-${match.requirementId}`}>
-                    <div className="marketplace-card-heading">
+                    <div className="marketplace-card-heading match-heading">
                       <h3>#{index + 1} · {other.cropName}</h3>
-                      <span className="status-pill">{copy.score}: {match.score}/100</span>
+                      <div className="match-score-label"><strong>{match.score}</strong><span>/100</span></div>
+                    </div>
+                    <div className="match-progress" role="progressbar" aria-label={`${copy.score} ${match.score} ${copy.percent}`}
+                      aria-valuemin="0" aria-valuemax="100" aria-valuenow={match.score}>
+                      <span style={{ width: `${match.score}%` }} />
                     </div>
                     <p>{farmerMode ? copy.buyer : copy.farmer}: {ownerName} · {district}</p>
                     <p>{quantity} {copy.quintals}</p>
                     <h4>{copy.reasons}</h4>
-                    <ul>{match.reasons.map((reason, reasonIndex) => <li key={`${reasonIndex}-${reason}`}>{explainReason(reason, lang)}</li>)}</ul>
+                    <div className="reason-chip-list">
+                      {match.reasons.map((reason, reasonIndex) => <span className="reason-chip" key={`${reasonIndex}-${reason}`}><Check size={14} />{explainReason(reason, lang)}</span>)}
+                    </div>
                     <div className="market-actions">
                       <button type="button" className="secondary-button" disabled={contactBusyId === ownerId} onClick={() => showContact(other)}>{copy.direct}</button>
                       {contactFor?.id === ownerId && (

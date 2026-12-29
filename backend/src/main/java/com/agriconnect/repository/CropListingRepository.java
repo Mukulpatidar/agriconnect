@@ -22,5 +22,6 @@ public interface CropListingRepository extends JpaRepository<CropListing,Long> {
    @Param("maxPrice") BigDecimal maxPrice,@Param("minQuantity") BigDecimal minQuantity,
    @Param("maxQuantity") BigDecimal maxQuantity,Pageable pageable);
  Page<CropListing> findByFarmer_Id(Long farmerId,Pageable pageable);
+ List<CropListing> findAllByFarmer_Id(Long farmerId);
  List<CropListing> findByStatusAndCropNameIgnoreCase(ListingStatus s,String crop);
 }

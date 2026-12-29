@@ -16,15 +16,14 @@ public class FarmService {
    CropTreatmentRepository t,CurrentUserService c){
   seasons=s;expenses=e;fertilizers=f;treatments=t;current=c;}
  @Transactional public CropSeasonResponse createSeason(CropSeasonRequest r){
-  User me=current.require();
-  if(me.getRole()!=Role.FARMER&&me.getRole()!=Role.ADMIN)
-   throw ApiException.forbidden("Only farmers maintain crop seasons");
+  User me=requireFarmer();
   CropSeason c=new CropSeason(); c.setFarmer(me);c.setCropName(r.cropName());
   c.setSeasonLabel(r.seasonLabel());c.setEstimatedRevenue(r.estimatedRevenue());
   c.setActualRevenue(r.actualRevenue());
   return CropSeasonResponse.from(seasons.save(c));}
  public List<CropSeasonResponse> mySeasons(){
-  return seasons.findByFarmerIdOrderByIdDesc(current.require().getId())
+  User me=requireFarmer();
+  return seasons.findByFarmerIdOrderByIdDesc(me.getId())
    .stream().map(CropSeasonResponse::from).toList();}
  @Transactional public ExpenseResponse addExpense(Long seasonId,ExpenseRequest r){
   Expense e=new Expense(); e.setCropSeason(ownSeason(seasonId));e.setCategory(r.category());
@@ -54,10 +53,19 @@ public class FarmService {
  public List<TreatmentResponse> treatmentsOf(Long seasonId){
   ownSeason(seasonId);
   return treatments.findByCropSeasonId(seasonId).stream().map(TreatmentResponse::from).toList();}
+ public VoiceParseResponse parseVoice(VoiceParseRequest request){
+  requireFarmer();
+  return VoiceExpenseParser.parse(request.transcript());
+ }
  private CropSeason ownSeason(Long id){
+  User me=requireFarmer();
   CropSeason c=seasons.findById(id).orElseThrow(()->ApiException.notFound("Crop season not found"));
-  User me=current.require();
-  if(!c.getFarmer().getId().equals(me.getId())&&me.getRole()!=Role.ADMIN)
+  if(!c.getFarmer().getId().equals(me.getId()))
    throw ApiException.forbidden("Farm records are private");
   return c;}
+ private User requireFarmer(){
+  User user=current.require();
+  if(user.getRole()!=Role.FARMER)throw ApiException.forbidden("Farm records are only available to farmers");
+  return user;
+ }
 }

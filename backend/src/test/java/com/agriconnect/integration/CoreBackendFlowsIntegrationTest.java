@@ -30,8 +30,8 @@ class CoreBackendFlowsIntegrationTest {
         String suffix = UUID.randomUUID().toString();
         String email = "farmer-" + suffix + "@example.com";
         String register = """
-                {"name":"Test Farmer","email":"%s","password":"Demo@123","mobile":"98765%d","role":"FARMER","district":"Indore","village":"Test","preferredLanguage":"Hindi"}
-                """.formatted(email, Math.abs(UUID.randomUUID().hashCode()) % 100000);
+                {"name":"Test Farmer","email":"%s","password":"Demo@123","mobile":"98765%s","role":"FARMER","district":"Indore","village":"Test","preferredLanguage":"Hindi"}
+                """.formatted(email, String.format("%05d", Math.floorMod(UUID.randomUUID().hashCode(), 100000)));
 
         MvcResult registered = mvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON).content(register))
@@ -75,13 +75,22 @@ class CoreBackendFlowsIntegrationTest {
 
         MvcResult matchResult = mvc.perform(get("/api/matches")
                         .param("listingId", String.valueOf(listingId))
-                        .header("Authorization", "Bearer " + buyerToken))
+                        .header("Authorization", "Bearer " + farmerToken))
                 .andExpect(status().isOk()).andReturn();
         JsonNode matches = objectMapper.readTree(matchResult.getResponse().getContentAsString());
         assertThat(matches).isNotEmpty();
         assertThat(matches.get(0).get("score").asInt()).isEqualTo(100);
         assertThat(matches.get(0).get("reasons").toString()).contains("Same crop");
         assertThat(requirementId).isPositive();
+        mvc.perform(get("/api/matches").param("listingId", String.valueOf(listingId))
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/matches").param("requirementId", String.valueOf(requirementId))
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/matches").param("requirementId", String.valueOf(requirementId))
+                        .header("Authorization", "Bearer " + farmerToken))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -284,8 +293,351 @@ class CoreBackendFlowsIntegrationTest {
                 .get("requirementId").asLong()).isEqualTo(requirementId);
     }
 
+    @Test
+    void dealNeedsBothConfirmationsAndEnforcesStatusAndPaymentLifecycle() throws Exception {
+        String suffix = UUID.randomUUID().toString();
+        String farmerToken = registerAndLogin("deal-farmer-" + suffix + "@example.com", "FARMER");
+        String buyerToken = registerAndLogin("deal-buyer-" + suffix + "@example.com", "BUYER");
+        String outsiderToken = registerAndLogin("deal-outsider-" + suffix + "@example.com", "BUYER");
+        long farmerId = me(farmerToken).get("id").asLong();
+        long buyerId = me(buyerToken).get("id").asLong();
+
+        String request = objectMapper.createObjectNode()
+                .put("farmerId", farmerId).put("buyerId", buyerId).put("cropName", "LifecycleSoybean")
+                .put("quantityQuintals", 10).put("agreedPricePerQuintal", 1000)
+                .put("qualityNotes", "FAQ").put("moisturePercent", 10.5)
+                .put("deliveryLocation", "Indore").put("expectedDeliveryDate", "2027-01-20")
+                .put("paymentDueDate", "2027-02-20").put("paymentTerms", "Pay in two installments")
+                .toString();
+        MvcResult created = mvc.perform(post("/api/deals")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isCreated()).andReturn();
+        JsonNode draft = objectMapper.readTree(created.getResponse().getContentAsString());
+        long dealId = draft.get("id").asLong();
+        assertThat(draft.get("status").asText()).isEqualTo("DRAFT");
+        assertThat(draft.get("farmerConfirmed").asBoolean()).isFalse();
+        assertThat(draft.get("buyerConfirmed").asBoolean()).isFalse();
+        assertThat(draft.get("qualityNotes").asText()).isEqualTo("FAQ");
+        assertThat(draft.get("paymentTerms").asText()).isEqualTo("Pay in two installments");
+
+        mvc.perform(patch("/api/deals/" + dealId + "/status")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"IN_PROGRESS\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(patch("/api/deals/" + dealId + "/status")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"AGREED\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/deals/" + dealId + "/payments")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amount\":1000,\"paymentDate\":\"2026-12-29\",\"method\":\"Cash\"}"))
+                .andExpect(status().isBadRequest());
+
+        MvcResult buyerConfirmation = mvc.perform(post("/api/deals/" + dealId + "/confirm")
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk()).andReturn();
+        JsonNode awaitingFarmer = objectMapper.readTree(buyerConfirmation.getResponse().getContentAsString());
+        assertThat(awaitingFarmer.get("status").asText()).isEqualTo("DRAFT");
+        assertThat(awaitingFarmer.get("buyerConfirmed").asBoolean()).isTrue();
+        assertThat(awaitingFarmer.get("farmerConfirmed").asBoolean()).isFalse();
+
+        MvcResult farmerConfirmation = mvc.perform(post("/api/deals/" + dealId + "/confirm")
+                        .header("Authorization", "Bearer " + farmerToken))
+                .andExpect(status().isOk()).andReturn();
+        JsonNode agreed = objectMapper.readTree(farmerConfirmation.getResponse().getContentAsString());
+        assertThat(agreed.get("status").asText()).isEqualTo("AGREED");
+        assertThat(agreed.get("farmerConfirmed").asBoolean()).isTrue();
+        assertThat(agreed.get("buyerConfirmed").asBoolean()).isTrue();
+
+        mvc.perform(patch("/api/deals/" + dealId + "/status")
+                        .header("Authorization", "Bearer " + buyerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"IN_PROGRESS\"}"))
+                .andExpect(status().isOk());
+        MvcResult partialPayment = mvc.perform(post("/api/deals/" + dealId + "/payments")
+                        .header("Authorization", "Bearer " + buyerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amount\":4000,\"paymentDate\":\"2026-12-29\",\"method\":\"Cash\",\"note\":\"First installment\"}"))
+                .andExpect(status().isCreated()).andReturn();
+        assertThat(objectMapper.readTree(partialPayment.getResponse().getContentAsString()).get("amount").asInt())
+                .isEqualTo(4000);
+        JsonNode withPartialPayment = objectMapper.readTree(mvc.perform(get("/api/deals/" + dealId)
+                        .header("Authorization", "Bearer " + farmerToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(withPartialPayment.get("paymentStatus").asText()).isEqualTo("PARTIALLY_PAID");
+
+        mvc.perform(post("/api/deals/" + dealId + "/payments")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amount\":6000,\"paymentDate\":\"2027-01-01\",\"method\":\"Bank transfer\"}"))
+                .andExpect(status().isCreated());
+        JsonNode fullyPaid = objectMapper.readTree(mvc.perform(get("/api/deals/" + dealId)
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(fullyPaid.get("paymentStatus").asText()).isEqualTo("PAID");
+
+        mvc.perform(patch("/api/deals/" + dealId + "/status")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"DRAFT\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/deals/" + dealId).header("Authorization", "Bearer " + outsiderToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/deals/" + dealId + "/payments").header("Authorization", "Bearer " + outsiderToken))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void acceptedOfferCanCreateOnlyOneDraftDeal() throws Exception {
+        String suffix = UUID.randomUUID().toString();
+        String farmerToken = registerAndLogin("offer-deal-farmer-" + suffix + "@example.com", "FARMER");
+        String buyerToken = registerAndLogin("offer-deal-buyer-" + suffix + "@example.com", "BUYER");
+        long farmerId = me(farmerToken).get("id").asLong();
+
+        MvcResult listingResult = mvc.perform(post("/api/listings")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cropName\":\"OfferDealSoybean\",\"quantityQuintals\":20,\"district\":\"Indore\",\"status\":\"AVAILABLE\"}"))
+                .andExpect(status().isCreated()).andReturn();
+        long listingId = objectMapper.readTree(listingResult.getResponse().getContentAsString()).get("id").asLong();
+
+        MvcResult offerResult = mvc.perform(post("/api/offers")
+                        .header("Authorization", "Bearer " + buyerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.createObjectNode().put("toUserId", farmerId).put("listingId", listingId)
+                                .put("cropName", "OfferDealSoybean").put("quantityQuintals", 12)
+                                .put("pricePerQuintal", 4200).toString()))
+                .andExpect(status().isCreated()).andReturn();
+        long offerId = objectMapper.readTree(offerResult.getResponse().getContentAsString()).get("id").asLong();
+        mvc.perform(post("/api/offers/" + offerId + "/accept")
+                        .header("Authorization", "Bearer " + farmerToken))
+                .andExpect(status().isOk());
+
+        String terms = """
+                {"qualityNotes":"FAQ","moisturePercent":10.5,"deliveryLocation":"Indore","expectedDeliveryDate":"2027-01-20","paymentDueDate":"2027-02-20","paymentTerms":"Due after delivery"}
+                """;
+        MvcResult dealResult = mvc.perform(post("/api/deals/from-offer/" + offerId)
+                        .header("Authorization", "Bearer " + buyerToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(terms))
+                .andExpect(status().isCreated()).andReturn();
+        JsonNode deal = objectMapper.readTree(dealResult.getResponse().getContentAsString());
+        assertThat(deal.get("status").asText()).isEqualTo("DRAFT");
+        assertThat(deal.get("acceptedOfferId").asLong()).isEqualTo(offerId);
+        assertThat(deal.get("quantityQuintals").asInt()).isEqualTo(12);
+        assertThat(deal.get("agreedPricePerQuintal").asInt()).isEqualTo(4200);
+
+        mvc.perform(post("/api/deals/from-offer/" + offerId)
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(terms))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void connectionAndHistoryEndpointsReturnOnlyTheCurrentUsersData() throws Exception {
+        String suffix = UUID.randomUUID().toString();
+        String farmerToken = registerAndLogin("history-farmer-" + suffix + "@example.com", "FARMER");
+        String buyerToken = registerAndLogin("history-buyer-" + suffix + "@example.com", "BUYER");
+        String outsiderToken = registerAndLogin("history-outsider-" + suffix + "@example.com", "BUYER");
+        long farmerId = me(farmerToken).get("id").asLong();
+        long buyerId = me(buyerToken).get("id").asLong();
+
+        mvc.perform(post("/api/listings")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cropName\":\"HistorySoybean\",\"quantityQuintals\":15,\"district\":\"Indore\",\"status\":\"AVAILABLE\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/requirements")
+                        .header("Authorization", "Bearer " + buyerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cropName\":\"HistorySoybean\",\"requiredQuantityQuintals\":10,\"deliveryDistrict\":\"Indore\",\"status\":\"OPEN\"}"))
+                .andExpect(status().isCreated());
+
+        String dealRequest = objectMapper.createObjectNode().put("farmerId", farmerId).put("buyerId", buyerId)
+                .put("cropName", "HistorySoybean").put("quantityQuintals", 10)
+                .put("agreedPricePerQuintal", 4000).put("deliveryLocation", "Indore").toString();
+        MvcResult dealResult = mvc.perform(post("/api/deals")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(dealRequest))
+                .andExpect(status().isCreated()).andReturn();
+        long dealId = objectMapper.readTree(dealResult.getResponse().getContentAsString()).get("id").asLong();
+
+        MvcResult connectionResult = mvc.perform(post("/api/connections")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.createObjectNode().put("connectionUserId", buyerId).put("note", "Buyer").toString()))
+                .andExpect(status().isCreated()).andReturn();
+        long connectionId = objectMapper.readTree(connectionResult.getResponse().getContentAsString()).get("id").asLong();
+
+        MvcResult connectionDeals = mvc.perform(get("/api/connections/" + connectionId + "/deals")
+                        .header("Authorization", "Bearer " + farmerToken))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(objectMapper.readTree(connectionDeals.getResponse().getContentAsString()).get(0).get("id").asLong())
+                .isEqualTo(dealId);
+        mvc.perform(get("/api/connections/" + connectionId + "/deals")
+                        .header("Authorization", "Bearer " + outsiderToken))
+                .andExpect(status().isForbidden());
+
+        JsonNode farmerHistory = objectMapper.readTree(mvc.perform(get("/api/history/mine")
+                        .header("Authorization", "Bearer " + farmerToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(farmerHistory.get("listings")).hasSize(1);
+        assertThat(farmerHistory.get("requirements")).isEmpty();
+        assertThat(farmerHistory.get("deals")).hasSize(1);
+        assertThat(farmerHistory.get("deals").get(0).get("paymentStatus").asText()).isEqualTo("PENDING");
+
+        JsonNode buyerHistory = objectMapper.readTree(mvc.perform(get("/api/history/mine")
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(buyerHistory.get("listings")).isEmpty();
+        assertThat(buyerHistory.get("requirements")).hasSize(1);
+        assertThat(buyerHistory.get("deals")).hasSize(1);
+        assertThat(buyerHistory.get("deals").get(0).get("id").asLong()).isEqualTo(dealId);
+        JsonNode buyerConnections = objectMapper.readTree(mvc.perform(get("/api/connections/mine")
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(buyerConnections).isEmpty();
+
+        JsonNode outsiderHistory = objectMapper.readTree(mvc.perform(get("/api/history/mine")
+                        .header("Authorization", "Bearer " + outsiderToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(outsiderHistory.get("listings")).isEmpty();
+        assertThat(outsiderHistory.get("requirements")).isEmpty();
+        assertThat(outsiderHistory.get("deals")).isEmpty();
+        assertThat(outsiderHistory.get("offers")).isEmpty();
+
+        mvc.perform(delete("/api/connections/" + connectionId).header("Authorization", "Bearer " + outsiderToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/connections/" + connectionId).header("Authorization", "Bearer " + farmerToken))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void profileUpdateIsSelfOnlyAndCannotChangeEmailOrRole() throws Exception {
+        String suffix = UUID.randomUUID().toString();
+        String farmerToken = registerAndLogin("profile-farmer-" + suffix + "@example.com", "FARMER");
+        String buyerToken = registerAndLogin("profile-buyer-" + suffix + "@example.com", "BUYER");
+        String transportToken = registerAndLogin("profile-transport-" + suffix + "@example.com", "TRANSPORT_PROVIDER");
+        JsonNode originalFarmer = me(farmerToken);
+        JsonNode originalBuyer = me(buyerToken);
+
+        JsonNode updatedFarmer = objectMapper.readTree(mvc.perform(put("/api/users/me")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.createObjectNode()
+                                .put("name", "Profile Updated Farmer")
+                                .put("mobile", "9876543214")
+                                .put("village", "New Village")
+                                .put("district", "Dewas")
+                                .put("state", "Madhya Pradesh")
+                                .put("preferredLanguage", "Hindi")
+                                .put("contactSharing", false)
+                                .put("role", "ADMIN")
+                                .put("email", "changed@example.com").toString()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(updatedFarmer.get("name").asText()).isEqualTo("Profile Updated Farmer");
+        assertThat(updatedFarmer.get("mobile").asText()).isEqualTo("9876543214");
+        assertThat(updatedFarmer.get("state").asText()).isEqualTo("Madhya Pradesh");
+        assertThat(updatedFarmer.get("contactSharing").asBoolean()).isFalse();
+        assertThat(updatedFarmer.get("contactVisibility").asText()).isEqualTo("HIDDEN");
+        assertThat(updatedFarmer.get("role").asText()).isEqualTo("FARMER");
+        assertThat(updatedFarmer.get("email").asText()).isEqualTo(originalFarmer.get("email").asText());
+        assertThat(updatedFarmer.get("phoneVerified").asBoolean()).isFalse();
+        mvc.perform(get("/api/users/" + originalFarmer.get("id").asLong())
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/users/" + originalFarmer.get("id").asLong())
+                        .header("Authorization", "Bearer " + buyerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Attempted edit\",\"district\":\"Dewas\"}"))
+                .andExpect(status().isNotFound());
+        JsonNode farmerAfterOtherRequest = objectMapper.readTree(mvc.perform(get("/api/users/me")
+                        .header("Authorization", "Bearer " + farmerToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(farmerAfterOtherRequest.get("name").asText()).isEqualTo("Profile Updated Farmer");
+
+        JsonNode updatedBuyer = objectMapper.readTree(mvc.perform(put("/api/users/me")
+                        .header("Authorization", "Bearer " + buyerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.createObjectNode()
+                                .put("name", "Profile Updated Buyer")
+                                .put("mobile", "9876543215")
+                                .put("district", "Indore")
+                                .put("state", "Madhya Pradesh")
+                                .put("preferredLanguage", "English")
+                                .put("contactSharing", true)
+                                .put("businessName", "Buyer Business")
+                                .put("businessLocation", "Indore Market")
+                                .put("cropsPurchased", "Soybean, Wheat").toString()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(updatedBuyer.get("role").asText()).isEqualTo("BUYER");
+        assertThat(updatedBuyer.get("businessName").asText()).isEqualTo("Buyer Business");
+        assertThat(updatedBuyer.get("businessLocation").asText()).isEqualTo("Indore Market");
+        assertThat(updatedBuyer.get("cropsPurchased").asText()).isEqualTo("Soybean, Wheat");
+        assertThat(updatedBuyer.get("contactSharing").asBoolean()).isTrue();
+        assertThat(updatedBuyer.get("email").asText()).isEqualTo(originalBuyer.get("email").asText());
+
+        JsonNode updatedTransport = objectMapper.readTree(mvc.perform(put("/api/users/me")
+                        .header("Authorization", "Bearer " + transportToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.createObjectNode()
+                                .put("name", "Profile Updated Provider")
+                                .put("mobile", "9876543216")
+                                .put("district", "Ujjain")
+                                .put("state", "Madhya Pradesh")
+                                .put("preferredLanguage", "Hindi")
+                                .put("contactSharing", true)
+                                .put("serviceAreas", "Ujjain, Indore")
+                                .put("vehicleTypes", "Pickup, Mini Truck").toString()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(updatedTransport.get("serviceAreas").asText()).isEqualTo("Ujjain, Indore");
+        assertThat(updatedTransport.get("vehicleTypes").asText()).isEqualTo("Pickup, Mini Truck");
+    }
+
+    @Test
+    void passwordChangeVerifiesCurrentPasswordAndFarmApiIsFarmerOnly() throws Exception {
+        String suffix = UUID.randomUUID().toString();
+        String farmerToken = registerAndLogin("password-farmer-" + suffix + "@example.com", "FARMER");
+        String buyerToken = registerAndLogin("password-buyer-" + suffix + "@example.com", "BUYER");
+
+        mvc.perform(put("/api/users/me/password")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"incorrect\",\"newPassword\":\"NewPassword@123\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/users/me/password")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"Demo@123\",\"newPassword\":\"NewPassword@123\"}"))
+                .andExpect(status().isNoContent());
+        String farmerEmail = me(farmerToken).get("email").asText();
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.createObjectNode().put("email", farmerEmail)
+                                .put("password", "Demo@123").toString()))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.createObjectNode().put("email", farmerEmail)
+                                .put("password", "NewPassword@123").toString()))
+                .andExpect(status().isOk());
+
+        MvcResult season = mvc.perform(post("/api/farm/crop-seasons")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cropName\":\"ProfileGuardCrop\",\"seasonLabel\":\"2026 Kharif\"}"))
+                .andExpect(status().isCreated()).andReturn();
+        long seasonId = objectMapper.readTree(season.getResponse().getContentAsString()).get("id").asLong();
+        mvc.perform(get("/api/farm/crop-seasons/mine").header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/farm/crop-seasons/" + seasonId + "/summary")
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isForbidden());
+    }
+
     private String registerAndLogin(String email, String role) throws Exception {
-        String mobile = "98765" + String.format("%05d", Math.abs(email.hashCode()) % 100000);
+        String mobile = "98765" + String.format("%05d", Math.floorMod(email.hashCode(), 100000));
         String register = """
                 {"name":"Flow User","email":"%s","password":"Demo@123","mobile":"%s","role":"%s","district":"Indore","village":"Test","preferredLanguage":"Hindi"}
                 """.formatted(email, mobile, role);

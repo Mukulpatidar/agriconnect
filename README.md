@@ -22,9 +22,9 @@ The name "AgriConnect" is a temporary working title; no final brand has been sel
 - **Mandi prices** show min/max/modal price with mandi, date and source as a reference only.
 - **Contact** is direct phone/WhatsApp with a contact-visibility setting. Negotiation is optional
   and private (offer / counter / accept / reject).
-- **Deals** are recorded only after both sides confirm, with payment records/status, saved repeat
-  connections and private transaction history. The platform records payment status; it does not
-  hold or process money.
+- **Deals** become `AGREED` only after both sides confirm a draft, with validated status transitions,
+  payment records/status, saved repeat connections and private transaction history. The platform
+  records payment status; it does not hold or process money.
 - **Farm management:** crop seasons, expenses by category, profit calculation that distinguishes
   estimated vs actual revenue and flags incomplete data, fertilizer history, disease/pesticide
   treatment history, and voice/text expense entry that must be confirmed before saving.
@@ -94,9 +94,16 @@ npm run dev        # http://localhost:5173
 
 The frontend defaults to real API mode. Set `VITE_API_URL` if the backend is not at
 `http://localhost:8080`. Authentication tokens are persisted in local storage and sent
-as bearer tokens. Marketplace, ranked matching, and private offers use the backend APIs.
-Deals, farm records, and transport dashboards are still being connected and do not show
-mock records in real API mode.
+as bearer tokens. Marketplace, ranked matching, private offers, deals, and transaction history
+use the backend APIs.
+Deals and private transaction history use the backend in real API mode. Farm records and
+transport dashboards are still being connected and do not show mock records in real API mode.
+Navigation is role-specific: farmers see Marketplace, Matches, Offers, Deals, Farm Records,
+Transport, and Profile; buyers see the same except Farm Records; transport providers see
+Transport, Deals, and Profile; admins see only Admin and Profile. The header includes the signed-in
+name and role, a Profile shortcut, and Sign out. Transaction History is available from Deals.
+Profile changes are self-only at `GET/PUT /api/users/me`; role and email are read-only.
+Password changes verify the current BCrypt password at `PUT /api/users/me/password`.
 
 To explicitly run the old sample UI without the backend, set `VITE_DEMO_MODE=true` in the
 frontend environment before starting Vite. The sample-data banner is shown in this mode.
@@ -110,28 +117,63 @@ cd backend
 mvn spring-boot:run     # http://localhost:8080, health: /actuator/health
 ```
 
-In the local dev profile, seeded demo accounts (password `Demo@123`, sample data only):
+Seeded demo accounts (password `Demo@123`, sample data only) are available only with the
+local `dev` profile and its in-memory H2 database. Run `mvn spring-boot:run` from `backend/`
+to start that setup:
 `farmer@demo.agriconnect`, `buyer@demo.agriconnect`,
 `transport@demo.agriconnect`, `admin@demo.agriconnect`.
 
-To test frontend login, start the dev backend as above, start the frontend with `npm run dev`,
-open `http://localhost:5173`, choose Sign in, and use one of those email addresses with
-password `Demo@123`. Demo accounts are only seeded in the backend dev profile; the Docker
-prod profile does not seed them.
+For local frontend login testing, start the dev backend as above, start the frontend with
+`npm run dev`, open `http://localhost:5173`, and sign in with one of those accounts.
+
+Docker Compose runs the backend with the `prod` profile and MySQL. It intentionally does not
+seed demo accounts or sample users. Register fresh farmer and buyer accounts from the frontend
+at `http://localhost:5173`; do not use the dev/H2 demo credentials against Docker prod.
 
 ### Backend + MySQL with Docker
 
+On first setup, create the ignored local environment file and replace the example credentials
+with strong local-only values:
+
 ```bash
-cp .env.example .env    # fill real values, never commit .env
+cp .env.example .env
+docker compose up --build
+```
+
+In PowerShell, use `Copy-Item .env.example .env` instead of `cp`. The Compose configuration
+requires `DB_USERNAME`, `DB_PASSWORD`, `MYSQL_ROOT_PASSWORD`, `DB_URL`, and `JWT_SECRET` from
+`.env`; it will not silently fall back to weak database credentials. `.env` is gitignored and
+must never be committed.
+
+MySQL initializes its user passwords only when the data volume is empty. Changing `DB_PASSWORD`
+in `.env` later does not change the password stored in an existing volume; update the MySQL user
+and coordinate the backend setting, or reset the volume only if its data is disposable. A
+development/test reset removes the database volume and all its data:
+
+```bash
+docker compose down -v
 docker compose up --build
 ```
 
 ### Tests
 
 ```bash
-cd backend && mvn test   # matching, profit and voice-parse unit tests
+cd backend && mvn test   # unit and backend integration tests, including deal lifecycle/privacy
 cd frontend && npm run build
 ```
+
+Profile integration coverage includes self-only updates, immutable role/email, buyer and transport
+provider fields, password verification, and farmer-only farm APIs.
+
+### Deal lifecycle check
+
+Sign in as a farmer or buyer, then open **Deals**. Create a manual draft with the other party's
+user ID, or create one from an accepted private offer. Each party confirms the draft separately;
+it stays `DRAFT` until both have confirmed, then one participant can move it to `IN_PROGRESS`.
+Record a partial amount and then the remaining amount from the deal detail; payment status is
+computed from recorded amounts. This is record-keeping only—no payment is initiated or held.
+The **Transaction History** tab is scoped to the signed-in user. Saved connections can be managed
+in Deals, and their prior deals are private to the connection owner.
 
 ## API overview
 
@@ -140,14 +182,15 @@ Full examples in [`api.http`](api.http).
 | Area | Endpoints |
 |---|---|
 | Auth | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/otp/request`, `POST /api/auth/otp/verify` (OTP stub) |
+| Profile | `GET/PUT /api/users/me`, `PUT /api/users/me/password` (current-password verification; role/email cannot be changed) |
 | Listings | `GET/POST /api/listings`, `GET/PUT/DELETE /api/listings/{id}`, `POST/GET /api/listings/{id}/photos` |
 | Requirements | `GET/POST /api/requirements`, `GET/PUT/DELETE /api/requirements/{id}`, `POST /api/requirements/{id}/photos` |
 | Matching | `GET /api/matches?listingId=` or `?requirementId=` |
 | Mandi prices | `GET /api/mandi-prices?crop=&district=` |
 | Contact | `GET /api/users/{id}/contact` (respects contact visibility) |
 | Offers | `POST /api/offers` (listing or requirement target), `GET /api/offers/mine` (participants only), `POST /api/offers/{id}/counter|accept|reject` |
-| Deals | `POST /api/deals`, `GET /api/deals/mine`, `PATCH /api/deals/{id}/payment-status`, `POST/GET /api/deals/{id}/payments` |
-| Connections / history | `POST/GET/DELETE /api/connections...`, `GET /api/history/mine` |
+| Deals | `POST /api/deals`, `POST /api/deals/from-offer/{offerId}`, `GET /api/deals/mine`, `GET /api/deals/{id}`, `POST /api/deals/{id}/confirm`, `PATCH /api/deals/{id}/status`, `POST/GET /api/deals/{id}/payments` |
+| Connections / history | `POST/GET/DELETE /api/connections...`, `GET /api/connections/{id}/deals`, `GET /api/history/mine` |
 | Farm | `POST/GET /api/farm/crop-seasons...`, `.../expenses`, `.../summary`, `.../fertilizers`, `.../treatments`, `POST /api/farm/voice-expense/parse` |
 | Transport | `GET/POST /api/transport/vehicles`, `POST /api/transport/estimate`, `POST/GET /api/transport/bookings...` |
 | Admin / catalog / reports | `GET /api/admin/stats|users|reports`, `PATCH /api/admin/...`, `GET /api/crops`, `POST /api/reports` |
@@ -220,7 +263,7 @@ Placeholder only — no screenshots are claimed yet._
 ```
 mvp/
   backend/    Spring Boot API (controller/service/repository/dto/entity/security/config)
-  frontend/   React + Vite app (demo mode with sample data)
+  frontend/   React + Vite app (real API by default; optional labelled demo mode)
   api.http    API examples
   docker-compose.yml, .env.example
   README.md, RESUME.md, PUBLISH_ROADMAP.md, BUILD_NOTES.md
