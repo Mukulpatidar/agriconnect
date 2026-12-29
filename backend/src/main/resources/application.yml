@@ -1,0 +1,41 @@
+spring:
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  application:
+    name: agriconnect
+  datasource:
+    url: ${DB_URL:jdbc:h2:mem:agriconnect;MODE=MySQL;DB_CLOSE_DELAY=-1}
+    username: ${DB_USERNAME:sa}
+    password: ${DB_PASSWORD:}
+    driver-class-name: ${DB_DRIVER:org.h2.Driver}
+  jpa:
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    open-in-view: false
+  flyway:
+    enabled: ${FLYWAY_ENABLED:false}   # enable in docker/prod profile (see README)
+  h2:
+    console:
+      enabled: ${H2_CONSOLE:false}
+server:
+  port: ${PORT:8080}
+app:
+  jwt:
+    # DEV DEFAULT ONLY. In any real deployment set JWT_SECRET to a long random value.
+    secret: ${JWT_SECRET:dev-only-change-me-agriconnect-secret-key-0123456789}
+    expiry-ms: ${JWT_EXPIRY_MS:86400000}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  seed-demo-data: ${SEED_DEMO_DATA:true}
+  otp:
+    dev-mode: ${OTP_DEV_MODE:true}  # MUST be false in production (real SMS provider required)
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} %-5level [%X{requestId:-}] %logger{36} - %msg%n"
+  level:
+    com.agriconnect: ${LOG_LEVEL:INFO}
