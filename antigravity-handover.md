@@ -2,7 +2,7 @@
 
 You are taking over the AgriConnect project from VS Code Copilot (its tokens finished). Do NOT redo completed work. First read `.github/muse-instructions.md`, `blueprint.pdf`, and `README.md`, then follow those rules for every task.
 
-**Current branch:** `appmod/java-upgrade-20261229125350`
+**Current branch:** `main` (Java 25 + Spring Boot 3.5.16; merged fast-forward from `appmod/java-upgrade-20261229125350`)
 
 ## Project
 
