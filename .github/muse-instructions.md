@@ -7,7 +7,7 @@
      government schemes, or AI matching unless explicitly requested.
 3. Never build land ownership documents, public auction/bidding, compulsory negotiation,
    or a daily crop diary.
-4. Stack: Java 17, Spring Boot 3, Spring Security + JWT, Spring Data JPA, MySQL
+4. Stack: Java 25, Spring Boot 3, Spring Security + JWT, Spring Data JPA, MySQL
    (H2 for development), React, and Vite.
 5. Use the backend architecture `controller -> service -> repository`, with DTOs for APIs,
    Bean Validation, a global exception handler, and ownership/participant authorization

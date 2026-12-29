@@ -37,7 +37,7 @@ The name "AgriConnect" is a temporary working title; no final brand has been sel
 | Layer | Technology |
 |---|---|
 | Frontend | React + Vite, mobile-friendly, Hindi/English toggle, API authentication by default |
-| Backend | Java 17, Spring Boot 3, Spring Security (BCrypt + JWT), Spring Data JPA, Bean Validation |
+| Backend | Java 25, Spring Boot 3, Spring Security (BCrypt + JWT), Spring Data JPA, Bean Validation |
 | Database | MySQL (Docker/prod), H2 in-memory (local dev profile), Flyway migrations |
 | API testing | `api.http` examples (REST Client / IntelliJ HTTP Client) |
 | Ops | Docker + docker-compose, env-based config (`.env.example`), Actuator health endpoint |
@@ -110,7 +110,7 @@ frontend environment before starting Vite. The sample-data banner is shown in th
 
 ### Backend (local demo, H2 in-memory)
 
-Requires JDK 17+ and Maven.
+Requires JDK 25+ and Maven.
 
 ```bash
 cd backend
