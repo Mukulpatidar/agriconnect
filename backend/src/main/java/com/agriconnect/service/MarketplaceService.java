@@ -6,6 +6,7 @@ import com.agriconnect.repository.*;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.math.BigDecimal;
 import java.util.List;
 @Service
 public class MarketplaceService {
@@ -16,11 +17,17 @@ public class MarketplaceService {
    RequirementPhotoRepository rp,UserRepository u,CurrentUserService c){
   listings=l;requirements=r;listingPhotos=lp;requirementPhotos=rp;users=u;current=c;}
  // ---- listings ----
- public Page<ListingResponse> searchListings(String crop,String district,ListingStatus status,Pageable p){
-  return listings.findByCropNameContainingIgnoreCaseAndDistrictContainingIgnoreCaseAndStatus(
-   crop==null?"":crop,district==null?"":district,status==null?ListingStatus.AVAILABLE:status,p)
+ @Transactional(readOnly=true) public Page<ListingResponse> searchListings(String crop,String district,ListingStatus status,
+   BigDecimal minPrice,BigDecimal maxPrice,BigDecimal minQuantity,BigDecimal maxQuantity,Pageable p){
+  return listings.search(crop==null?"":crop,district==null?"":district,
+   status==null?ListingStatus.AVAILABLE:status,minPrice,maxPrice,minQuantity,maxQuantity,p)
    .map(ListingResponse::from);}
- public ListingResponse getListing(Long id){return ListingResponse.from(findListing(id));}
+ @Transactional(readOnly=true) public Page<ListingResponse> myListings(Pageable pageable){
+  User me=current.require();
+  if(me.getRole()!=Role.FARMER&&me.getRole()!=Role.ADMIN)
+   throw ApiException.forbidden("Only farmers can view their listings");
+  return listings.findByFarmer_Id(me.getId(),pageable).map(ListingResponse::from);}
+ @Transactional(readOnly=true) public ListingResponse getListing(Long id){return ListingResponse.from(findListing(id));}
  @Transactional public ListingResponse createListing(ListingRequest r){
   User farmer=current.require();
   if(farmer.getRole()!=Role.FARMER&&farmer.getRole()!=Role.ADMIN)
@@ -45,11 +52,16 @@ public class MarketplaceService {
  public CropListing findListing(Long id){
   return listings.findById(id).orElseThrow(()->ApiException.notFound("Listing not found"));}
  // ---- requirements ----
- public Page<RequirementResponse> searchRequirements(String crop,String district,RequirementStatus status,Pageable p){
+ @Transactional(readOnly=true) public Page<RequirementResponse> searchRequirements(String crop,String district,RequirementStatus status,Pageable p){
   return requirements.findByCropNameContainingIgnoreCaseAndDeliveryDistrictContainingIgnoreCaseAndStatus(
    crop==null?"":crop,district==null?"":district,status==null?RequirementStatus.OPEN:status,p)
    .map(RequirementResponse::from);}
- public RequirementResponse getRequirement(Long id){return RequirementResponse.from(findRequirement(id));}
+ @Transactional(readOnly=true) public Page<RequirementResponse> myRequirements(Pageable pageable){
+  User me=current.require();
+  if(me.getRole()!=Role.BUYER&&me.getRole()!=Role.ADMIN)
+   throw ApiException.forbidden("Only buyers can view their requirements");
+  return requirements.findByBuyer_Id(me.getId(),pageable).map(RequirementResponse::from);}
+ @Transactional(readOnly=true) public RequirementResponse getRequirement(Long id){return RequirementResponse.from(findRequirement(id));}
  @Transactional public RequirementResponse createRequirement(RequirementRequest r){
   User buyer=current.require();
   if(buyer.getRole()!=Role.BUYER&&buyer.getRole()!=Role.ADMIN)

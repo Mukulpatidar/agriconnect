@@ -125,6 +125,53 @@ class CoreBackendFlowsIntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void marketplaceFiltersAndMineRoutesAreScopedToTheAuthenticatedRole() throws Exception {
+        String suffix = UUID.randomUUID().toString();
+        String farmerToken = registerAndLogin("market-farmer-" + suffix + "@example.com", "FARMER");
+        String buyerToken = registerAndLogin("market-buyer-" + suffix + "@example.com", "BUYER");
+
+        mvc.perform(post("/api/listings")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"cropName":"FilterSoybean","quantityQuintals":42,"expectedPricePerQuintal":4700,"district":"Indore","village":"Test","status":"AVAILABLE"}
+                                """))
+                .andExpect(status().isCreated());
+
+        MvcResult filtered = mvc.perform(get("/api/listings")
+                        .param("crop", "FilterSoybean")
+                        .param("minPrice", "4600")
+                        .param("maxPrice", "4800")
+                        .param("minQuantity", "40")
+                        .param("maxQuantity", "45"))
+                .andExpect(status().isOk()).andReturn();
+        JsonNode listingPage = objectMapper.readTree(filtered.getResponse().getContentAsString());
+        assertThat(listingPage.get("content")).hasSize(1);
+        assertThat(listingPage.get("content").get(0).get("cropName").asText()).isEqualTo("FilterSoybean");
+
+        MvcResult mine = mvc.perform(get("/api/listings/mine")
+                        .header("Authorization", "Bearer " + farmerToken))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(objectMapper.readTree(mine.getResponse().getContentAsString()).get("content")).hasSize(1);
+
+        mvc.perform(get("/api/listings/mine")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/listings/mine").header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(post("/api/requirements")
+                        .header("Authorization", "Bearer " + buyerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"cropName":"FilterSoybean","requiredQuantityQuintals":30,"deliveryDistrict":"Indore","status":"OPEN"}
+                                """))
+                .andExpect(status().isCreated());
+        MvcResult myRequirements = mvc.perform(get("/api/requirements/mine")
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(objectMapper.readTree(myRequirements.getResponse().getContentAsString()).get("content")).hasSize(1);
+    }
+
     private String registerAndLogin(String email, String role) throws Exception {
         String mobile = "98765" + String.format("%05d", Math.abs(email.hashCode()) % 100000);
         String register = """

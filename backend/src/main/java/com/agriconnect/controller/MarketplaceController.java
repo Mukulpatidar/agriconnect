@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import org.springframework.data.domain.*;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
+import java.math.BigDecimal;
 import java.util.List;
 @RestController @RequestMapping("/api")
 public class MarketplaceController {
@@ -14,8 +15,14 @@ public class MarketplaceController {
  @GetMapping("/listings") Page<ListingResponse> listings(
    @RequestParam(required=false) String crop,@RequestParam(required=false) String district,
    @RequestParam(required=false) ListingStatus status,
+   @RequestParam(required=false) BigDecimal minPrice,@RequestParam(required=false) BigDecimal maxPrice,
+   @RequestParam(required=false) BigDecimal minQuantity,@RequestParam(required=false) BigDecimal maxQuantity,
    @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size){
-  return market.searchListings(crop,district,status,PageRequest.of(page,size,Sort.by("createdAt").descending()));}
+  return market.searchListings(crop,district,status,minPrice,maxPrice,minQuantity,maxQuantity,
+    PageRequest.of(page,size,Sort.by("createdAt").descending()));}
+ @GetMapping("/listings/mine") Page<ListingResponse> myListings(
+   @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size){
+  return market.myListings(PageRequest.of(page,size,Sort.by("createdAt").descending()));}
  @GetMapping("/listings/{id}") ListingResponse listing(@PathVariable Long id){return market.getListing(id);}
  @PostMapping("/listings") ResponseEntity<ListingResponse> createListing(@Valid @RequestBody ListingRequest r){
   return ResponseEntity.status(HttpStatus.CREATED).body(market.createListing(r));}
@@ -31,6 +38,9 @@ public class MarketplaceController {
    @RequestParam(required=false) RequirementStatus status,
    @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size){
   return market.searchRequirements(crop,district,status,PageRequest.of(page,size,Sort.by("createdAt").descending()));}
+ @GetMapping("/requirements/mine") Page<RequirementResponse> myRequirements(
+   @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size){
+  return market.myRequirements(PageRequest.of(page,size,Sort.by("createdAt").descending()));}
  @GetMapping("/requirements/{id}") RequirementResponse requirement(@PathVariable Long id){return market.getRequirement(id);}
  @PostMapping("/requirements") ResponseEntity<RequirementResponse> createRequirement(@Valid @RequestBody RequirementRequest r){
   return ResponseEntity.status(HttpStatus.CREATED).body(market.createRequirement(r));}

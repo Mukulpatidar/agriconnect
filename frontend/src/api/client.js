@@ -51,6 +51,9 @@ const client = {
   },
   post(path, body) {
     return request(path, { method: 'POST', body: JSON.stringify(body) })
+  },
+  put(path, body) {
+    return request(path, { method: 'PUT', body: JSON.stringify(body) })
   }
 }
 

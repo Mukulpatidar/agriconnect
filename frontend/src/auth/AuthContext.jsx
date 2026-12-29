@@ -49,11 +49,13 @@ export function AuthProvider({ children }) {
     setError('')
     const result = await client.post(path, values)
     localStorage.setItem(TOKEN_STORAGE_KEY, result.token)
-    setUser({
-      email: result.email,
-      name: result.name,
-      role: result.role
-    })
+    try {
+      const profile = await client.get('/api/auth/me')
+      setUser(profile)
+    } catch (error) {
+      localStorage.removeItem(TOKEN_STORAGE_KEY)
+      throw error
+    }
     return result
   }, [])
 

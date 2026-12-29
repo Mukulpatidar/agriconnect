@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useAuth } from './auth/AuthContext.jsx'
+import MarketplacePage from './marketplace/MarketplacePage.jsx'
 
 // AgriConnect (working title, temporary name)
 // Demo mode: runs standalone with SAMPLE data when backend is absent.
@@ -510,6 +511,8 @@ function RealApp() {
         </section>
       ) : isAdminDenied ? (
         <section className="card error-state" role="alert">{copy.adminOnly}</section>
+      ) : tab === 'listings' || tab === 'requirements' ? (
+        <MarketplacePage kind={tab} lang={lang} user={user} />
       ) : user ? (
         <section className="card">
           <h2>{copy.welcome}, {user.name}</h2>
