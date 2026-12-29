@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowLeft, ArrowRight, Building2, Eye, EyeOff, Sprout, Truck } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext.jsx'
+import OtpVerifyWidget from '../auth/OtpVerifyWidget.jsx'
 import { notifyToast } from '../ui/DesignSystem.jsx'
 
 const COPY = {
@@ -58,6 +59,7 @@ export default function AuthPage({ mode, lang }) {
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
   const [showPassword, setShowPassword] = useState(false)
+  const [mobileValue, setMobileValue] = useState('')
   const registering = mode === 'register'
 
   async function submit(event) {
@@ -149,8 +151,11 @@ export default function AuthPage({ mode, lang }) {
                 aria-invalid={Boolean(fieldErrors.name)} /></label>
               {fieldErrors.name && <span className="field-error">{fieldErrors.name}</span>}
               <label>{c.mobile}<input name="mobile" type="tel" inputMode="numeric" pattern="[6-9][0-9]{9}"
-                maxLength="10" autoComplete="tel" required aria-invalid={Boolean(fieldErrors.mobile)} /></label>
+                maxLength="10" autoComplete="tel" required value={mobileValue}
+                onChange={event => setMobileValue(event.target.value.replace(/\D/g, '').slice(0, 10))}
+                aria-invalid={Boolean(fieldErrors.mobile)} /></label>
               {fieldErrors.mobile && <span className="field-error">{fieldErrors.mobile}</span>}
+              <OtpVerifyWidget mobile={mobileValue} lang={lang} />
               <label>{c.district}<input name="district" required maxLength="255"
                 aria-invalid={Boolean(fieldErrors.district)} /></label>
               {fieldErrors.district && <span className="field-error">{fieldErrors.district}</span>}

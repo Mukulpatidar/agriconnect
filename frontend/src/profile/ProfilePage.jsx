@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
+import { BadgeCheck } from 'lucide-react'
 import client from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
+import OtpVerifyWidget from '../auth/OtpVerifyWidget.jsx'
 import { InitialAvatar, notifyToast, SkeletonGrid } from '../ui/DesignSystem.jsx'
 
 const COPY = {
@@ -16,7 +18,7 @@ const COPY = {
     passwordTitle: 'Change password', currentPassword: 'Current password', newPassword: 'New password',
     confirmPassword: 'Confirm new password', changePassword: 'Change password', passwordChanged: 'Password changed.',
     passwordMismatch: 'New password and confirmation do not match.', passwordError: 'Could not change your password.',
-    retry: 'Try again', required: 'Required',
+    retry: 'Try again', required: 'Required', mobileVerified: 'Mobile verified', mobileUnverified: 'Mobile not verified',
     FARMER: 'Farmer', BUYER: 'Buyer', TRANSPORT_PROVIDER: 'Transport provider', ADMIN: 'Administrator'
   },
   hi: {
@@ -31,7 +33,7 @@ const COPY = {
     passwordTitle: 'पासवर्ड बदलें', currentPassword: 'वर्तमान पासवर्ड', newPassword: 'नया पासवर्ड',
     confirmPassword: 'नए पासवर्ड की पुष्टि करें', changePassword: 'पासवर्ड बदलें', passwordChanged: 'पासवर्ड बदल गया।',
     passwordMismatch: 'नया पासवर्ड और पुष्टि मेल नहीं खाते।', passwordError: 'पासवर्ड नहीं बदल सका।',
-    retry: 'फिर कोशिश करें', required: 'ज़रूरी',
+    retry: 'फिर कोशिश करें', required: 'ज़रूरी', mobileVerified: 'मोबाइल सत्यापित', mobileUnverified: 'मोबाइल असत्यापित',
     FARMER: 'किसान', BUYER: 'खरीदार', TRANSPORT_PROVIDER: 'परिवहन प्रदाता', ADMIN: 'व्यवस्थापक'
   }
 }
@@ -146,8 +148,28 @@ export default function ProfilePage({ lang, onLanguageChange }) {
     <section className="profile-page">
       <header className="profile-heading">
         <InitialAvatar name={profile.name} size="large" />
-        <div><h2>{c.title}</h2><p>{profile.name} · {c[profile.role] || profile.role}</p></div>
+        <div>
+          <h2>{c.title}</h2>
+          <p>{profile.name} · {c[profile.role] || profile.role}</p>
+          {profile.phoneVerified ? (
+            <span className="verified-badge"><BadgeCheck size={15} aria-hidden="true" /> {c.mobileVerified}</span>
+          ) : (
+            <span className="unverified-badge">{c.mobileUnverified}</span>
+          )}
+        </div>
       </header>
+      {!profile.phoneVerified && (
+        <div className="card">
+          <OtpVerifyWidget
+            mobile={profile.mobile}
+            lang={lang}
+            onVerified={() => {
+              setProfile(prev => prev ? { ...prev, phoneVerified: true } : prev)
+              updateCurrentUser({ ...profile, phoneVerified: true })
+            }}
+          />
+        </div>
+      )}
       {notice && <p className="notice" role="status">{notice}</p>}
       {error && <p className="error-state" role="alert">{error}</p>}
       <form className="card form profile-form" onSubmit={saveProfile}>

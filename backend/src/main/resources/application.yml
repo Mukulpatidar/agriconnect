@@ -35,6 +35,11 @@ app:
   seed-demo-data: ${SEED_DEMO_DATA:true}
   otp:
     dev-mode: ${OTP_DEV_MODE:true}  # MUST be false in production (real SMS provider required)
+    sms:
+      provider: ${SMS_PROVIDER:}
+      api-key: ${SMS_API_KEY:}
+      sender-id: ${SMS_SENDER_ID:}
+      template-id: ${SMS_TEMPLATE_ID:}
 management:
   endpoints:
     web:

@@ -191,7 +191,7 @@ Full examples in [`api.http`](api.http).
 
 | Area | Endpoints |
 |---|---|
-| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/otp/request`, `POST /api/auth/otp/verify` (OTP stub) |
+| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/otp/request`, `POST /api/auth/otp/verify` (provider-ready OTP; dev logs to console only, prod needs SMS keys) |
 | Profile | `GET/PUT /api/users/me`, `PUT /api/users/me/password` (current-password verification; role/email cannot be changed) |
 | Listings | `GET/POST /api/listings`, `GET/PUT/DELETE /api/listings/{id}`, `GET/POST /api/listings/{id}/photos`, `POST /api/listings/{id}/photos/upload`, `DELETE /api/listings/{id}/photos/{photoId}` |
 | Requirements | `GET/POST /api/requirements`, `GET/PUT/DELETE /api/requirements/{id}`, `GET/POST /api/requirements/{id}/photos`, `POST /api/requirements/{id}/photos/upload`, `DELETE /api/requirements/{id}/photos/{photoId}` |
@@ -205,6 +205,21 @@ Full examples in [`api.http`](api.http).
 | Transport | `GET/POST /api/transport/vehicles`, `POST /api/transport/estimate`, `POST/GET /api/transport/bookings...` |
 | Admin / catalog / reports | `GET /api/admin/stats|users|reports`, `PATCH /api/admin/...`, `GET /api/crops`, `POST /api/reports` |
 | Health | `GET /actuator/health` |
+
+## Mobile OTP configuration (dev vs production SMS)
+
+- **Development (`dev` profile):** `DevOtpProvider` is active **only** in the `dev` profile. It logs the generated 6-digit OTP to the **backend console** (`[DEV ONLY] OTP for mobile ending XXXX: ...`). The OTP is stored BCrypt-hashed in `otp_verifications` and is **never** returned in any API response.
+- **Rules enforced on backend:** 6-digit OTP, 5-minute expiry, max 3 wrong verify attempts (locks the OTP), 60-second resend cooldown, max 5 OTP requests per mobile per hour.
+- **Production (`prod` profile, including Docker Compose):** `SmsOtpProvider` is active instead of `DevOtpProvider`. If SMS credentials are missing, `POST /api/auth/otp/request` returns HTTP `503` (`"OTP service not configured"`) and never fakes sending an SMS.
+- **To enable real SMS later in production:**
+  1. Create an **MSG91** or **Twilio** account.
+  2. For Indian mobile numbers, complete **TRAI DLT registration** (entity, approved Sender ID, and OTP SMS template).
+  3. Set these environment variables (never commit them):
+     - `SMS_PROVIDER` (`MSG91` or `TWILIO`)
+     - `SMS_API_KEY` (provider API key / auth token)
+     - `SMS_SENDER_ID` (DLT-approved Sender ID or Twilio phone number)
+     - `SMS_TEMPLATE_ID` (DLT OTP template ID; required for MSG91)
+  4. Wire the live HTTP dispatch call inside `SmsOtpProvider.sendOtp(...)` and verify on a test number.
 
 ## Mandi price data: sample today, Agmarknet later
 
@@ -222,7 +237,7 @@ Status labels follow the PDF exactly.
 
 | PDF section | Feature | PDF status | In this build |
 |---|---|---|---|
-| 2.1 | Farmer registration (name, mobile OTP, village, district, language; no land docs) | Agreed | ✅ Built (OTP is a clearly-marked stub, no SMS yet) |
+| 2.1 | Farmer registration (name, mobile OTP, village, district, language; no land docs) | Agreed | ✅ Built (provider-ready OTP with rate limits & BCrypt hashing; live SMS needs MSG91/Twilio + DLT keys) |
 | 2.2 | Buyer registration (business name/location, crops purchased) | Agreed | ✅ Built |
 | 2.3 | Transport provider + vehicles | Agreed | ✅ Built |
 | 2.4 | Admin (users, moderation, verification, crop catalog, reports) | Agreed | ✅ Built |

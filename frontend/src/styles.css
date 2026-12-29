@@ -824,3 +824,58 @@ a.metric-card:hover { color: var(--ink); border-color: #a9c2a4; transform: trans
 .photo-error {
   margin: 0;
 }
+
+/* OTP verification widget & badges (Step 11) */
+.otp-widget {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+.otp-actions-row,
+.otp-verify-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.otp-code-input {
+  width: 11rem;
+  letter-spacing: 0.25em;
+  font-weight: 700;
+  text-align: center;
+  font-size: 1.05rem;
+}
+.otp-send-btn,
+.otp-verify-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.otp-message {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #216330;
+}
+.otp-error {
+  margin: 0;
+}
+.verified-badge,
+.unverified-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.3rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.verified-badge {
+  background: #e3f4e8;
+  color: #1c5e2c;
+}
+.unverified-badge {
+  background: #fef3c7;
+  color: #92400e;
+}
