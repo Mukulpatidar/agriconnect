@@ -1,0 +1,2 @@
+package com.agriconnect.entity;
+public enum ExpenseCategory { LAND_PREPARATION, SEEDS, FERTILIZER, PESTICIDE, LABOUR, IRRIGATION, HARVESTING, TRANSPORT, OTHER }

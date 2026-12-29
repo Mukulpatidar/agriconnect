@@ -33,6 +33,7 @@ services:
       context: ./frontend
       args:
         VITE_API_URL: ${VITE_API_URL:-http://localhost:8080}
+        VITE_DEMO_MODE: ${VITE_DEMO_MODE:-false}
     depends_on:
       - backend
     ports: ["5173:80"]
