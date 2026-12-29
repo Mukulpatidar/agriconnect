@@ -1,0 +1,174 @@
+### AgriConnect API examples - run top to bottom against the dev (H2) backend
+@base = http://localhost:8080
+
+### 1. Health
+GET {{base}}/actuator/health
+
+### 2. Register a new farmer
+# @name registerFarmer
+POST {{base}}/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "Step 2 Farmer",
+  "email": "step2.farmer@demo.agriconnect",
+  "password": "Demo@123",
+  "mobile": "9876543299",
+  "role": "FARMER",
+  "district": "Indore",
+  "village": "Test Village",
+  "preferredLanguage": "Hindi"
+}
+
+@newFarmerToken = {{registerFarmer.response.body.$.token}}
+
+### 3. Login demo farmer
+# @name demoFarmerLogin
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"email":"farmer@demo.agriconnect","password":"Demo@123"}
+
+@farmerToken = {{demoFarmerLogin.response.body.$.token}}
+
+### 4. Login demo buyer
+# @name demoBuyerLogin
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"email":"buyer@demo.agriconnect","password":"Demo@123"}
+
+@buyerToken = {{demoBuyerLogin.response.body.$.token}}
+
+### 5. Login demo admin
+# @name demoAdminLogin
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"email":"admin@demo.agriconnect","password":"Demo@123"}
+
+@adminToken = {{demoAdminLogin.response.body.$.token}}
+
+### 6. Login demo transport provider
+# @name demoTransportLogin
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"email":"transport@demo.agriconnect","password":"Demo@123"}
+
+@transportToken = {{demoTransportLogin.response.body.$.token}}
+
+### 7. Current users
+GET {{base}}/api/auth/me
+Authorization: Bearer {{farmerToken}}
+
+###
+GET {{base}}/api/auth/me
+Authorization: Bearer {{buyerToken}}
+
+###
+GET {{base}}/api/auth/me
+Authorization: Bearer {{adminToken}}
+
+### 8. Create crop listing as demo farmer
+# @name createListing
+POST {{base}}/api/listings
+Authorization: Bearer {{farmerToken}}
+Content-Type: application/json
+
+{
+  "cropName": "Soybean",
+  "quantityQuintals": 40,
+  "expectedPricePerQuintal": 4600,
+  "qualityNotes": "Clean",
+  "moisturePercent": 10.5,
+  "district": "Indore",
+  "village": "Demo Village",
+  "availableFrom": "2026-12-29",
+  "status": "AVAILABLE"
+}
+
+@listingId = {{createListing.response.body.$.id}}
+
+### 9. Buyer searches listings
+GET {{base}}/api/listings?crop=soybean&district=Indore&page=0&size=20
+Authorization: Bearer {{buyerToken}}
+
+### 10. Create buyer requirement
+# @name createRequirement
+POST {{base}}/api/requirements
+Authorization: Bearer {{buyerToken}}
+Content-Type: application/json
+
+{
+  "cropName": "Soybean",
+  "requiredQuantityQuintals": 35,
+  "targetPricePerQuintal": 4550,
+  "qualityNotes": "FAQ",
+  "maxMoisturePercent": 12,
+  "deliveryDistrict": "Indore",
+  "requiredBy": "2027-01-15",
+  "status": "OPEN"
+}
+
+@requirementId = {{createRequirement.response.body.$.id}}
+
+### 11. Matching for the new listing
+GET {{base}}/api/matches?listingId={{listingId}}
+Authorization: Bearer {{buyerToken}}
+
+###
+GET {{base}}/api/matches?requirementId={{requirementId}}
+Authorization: Bearer {{farmerToken}}
+
+### 12. Sample mandi prices
+GET {{base}}/api/mandi-prices?crop=soybean&district=Indore
+
+### 13. A buyer cannot edit the farmer's listing - expected 403
+PUT {{base}}/api/listings/{{listingId}}
+Authorization: Bearer {{buyerToken}}
+Content-Type: application/json
+
+{
+  "cropName": "Tampered",
+  "quantityQuintals": 41,
+  "district": "Indore",
+  "status": "AVAILABLE"
+}
+
+### 14. Create a private deal
+# @name createDeal
+POST {{base}}/api/deals
+Authorization: Bearer {{farmerToken}}
+Content-Type: application/json
+
+{
+  "farmerId": 1,
+  "buyerId": 2,
+  "cropName": "Soybean",
+  "quantityQuintals": 20,
+  "agreedPricePerQuintal": 4580,
+  "deliveryLocation": "Indore",
+  "expectedDeliveryDate": "2027-01-20",
+  "paymentDueDate": "2027-02-20"
+}
+
+@dealId = {{createDeal.response.body.$.id}}
+
+### 15. Farmer can view deal payments
+GET {{base}}/api/deals/{{dealId}}/payments
+Authorization: Bearer {{farmerToken}}
+
+### 16. Buyer can view deal payments
+GET {{base}}/api/deals/{{dealId}}/payments
+Authorization: Bearer {{buyerToken}}
+
+### 17. Transport account cannot view deal - expected 403
+GET {{base}}/api/deals/{{dealId}}/payments
+Authorization: Bearer {{transportToken}}
+
+### 18. OTP stub request
+POST {{base}}/api/auth/otp/request
+Content-Type: application/json
+
+{"mobile":"9876543210"}
