@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, BadgeIndianRupee, ClipboardList, HandCoins, PackageCheck, Plus, Search, Truck, UsersRound } from 'lucide-react'
+import { ArrowRight, BadgeIndianRupee, ClipboardList, HandCoins, PackageCheck, Plus, Search, Sprout, Truck, UsersRound } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import client from '../api/client.js'
 import { EmptyState, InitialAvatar, SkeletonGrid } from '../ui/DesignSystem.jsx'
@@ -14,7 +14,7 @@ const COPY = {
     users: 'Registered users', openReports: 'Open reports', listings: 'Listings', crops: 'Crop catalog',
     quickActions: 'Quick actions', createListing: 'Create a listing', createRequirement: 'Post a requirement',
     browse: 'Browse marketplace', matches: 'See my matches', offers: 'Review offers',
-    deals: 'Open deals', profile: 'Update profile', transport: 'Find transport',
+    deals: 'Open deals', profile: 'Update profile', transport: 'Find transport', farm: 'Farm records',
     admin: 'Review users', loading: 'Loading your workspace…', error: 'Could not load dashboard data.',
     retry: 'Try again', emptyTitle: 'A clear start', emptyDescription: 'Create a listing or requirement to see your activity here.',
     getStarted: 'Get started', statError: 'Some dashboard information could not be loaded.'
@@ -28,7 +28,7 @@ const COPY = {
     users: 'पंजीकृत उपयोगकर्ता', openReports: 'खुली रिपोर्ट', listings: 'सूचियाँ', crops: 'फसल सूची',
     quickActions: 'त्वरित काम', createListing: 'फसल सूची बनाएँ', createRequirement: 'खरीद माँग पोस्ट करें',
     browse: 'मार्केटप्लेस देखें', matches: 'मेरे मिलान देखें', offers: 'प्रस्ताव देखें',
-    deals: 'सौदे खोलें', profile: 'प्रोफ़ाइल बदलें', transport: 'परिवहन खोजें',
+    deals: 'सौदे खोलें', profile: 'प्रोफ़ाइल बदलें', transport: 'परिवहन खोजें', farm: 'खेत का हिसाब',
     admin: 'उपयोगकर्ता देखें', loading: 'आपका कार्यक्षेत्र लोड हो रहा है…', error: 'डैशबोर्ड जानकारी लोड नहीं हुई।',
     retry: 'फिर कोशिश करें', emptyTitle: 'शुरुआत के लिए तैयार', emptyDescription: 'यहाँ अपनी गतिविधि देखने के लिए फसल सूची या माँग बनाएँ।',
     getStarted: 'शुरू करें', statError: 'डैशबोर्ड की कुछ जानकारी लोड नहीं हो सकी।'
@@ -106,7 +106,8 @@ export default function DashboardPage({ user, lang }) {
       { label: c.createListing, href: '/marketplace/listings', icon: Plus, primary: true },
       { label: c.matches, href: '/matches', icon: Search },
       { label: c.offers, href: '/offers', icon: HandCoins },
-      { label: c.transport, href: '/transport', icon: Truck }
+      { label: c.transport, href: '/transport', icon: Truck },
+      { label: c.farm, href: '/farm', icon: Sprout }
     ]
     : isBuyer
       ? [

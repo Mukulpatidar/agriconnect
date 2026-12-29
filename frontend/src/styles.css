@@ -551,3 +551,85 @@ a.metric-card:hover { color: var(--ink); border-color: #a9c2a4; transform: trans
   .detail-layout { grid-template-columns: 1fr; }
   .seller-card { position: static; }
 }
+.farm-page { display: grid; gap: 20px; }
+.farm-page-heading, .farm-detail-heading { display: flex; align-items: center; gap: 14px; }
+.farm-page-heading h1, .farm-detail-heading h1 { margin: 0; color: var(--green-900); font-size: clamp(1.35rem, 3vw, 2rem); }
+.farm-page-heading .eyebrow, .farm-detail-heading .eyebrow { margin: 0 0 4px; }
+.farm-heading-icon, .farm-season-icon { display: grid; width: 52px; height: 52px; flex: 0 0 auto; place-items: center; border-radius: 15px; color: var(--green-900); background: var(--green-100); }
+.farm-detail-heading p:last-child { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 7px 0 0; color: var(--muted); }
+.farm-back-link { display: inline-flex; align-items: center; gap: 7px; width: fit-content; min-height: 44px; color: var(--green-900); font-weight: 700; }
+.farm-panel { min-width: 0; padding: 21px; border: 1px solid var(--line); border-radius: 16px; background: #fff; box-shadow: var(--shadow); }
+.farm-section-title { display: flex; align-items: center; gap: 9px; margin-bottom: 15px; color: var(--green-900); }
+.farm-section-title h2, .farm-section-title h3 { margin: 0; font-size: 1.16rem; }
+.farm-summary-section { display: grid; gap: 13px; }
+.farm-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
+.farm-stat { display: grid; align-content: start; gap: 7px; min-width: 0; min-height: 134px; padding: 17px; border: 1px solid var(--line); border-radius: 15px; background: #fff; box-shadow: var(--shadow); }
+.farm-stat-green { border-top: 3px solid var(--green-700); }
+.farm-stat-amber { border-top: 3px solid var(--amber-500); }
+.farm-stat-icon { display: flex; color: var(--green-700); }
+.farm-stat-label { color: var(--muted); font-size: .9rem; font-weight: 650; }
+.farm-stat strong { color: var(--ink); font-size: clamp(1.1rem, 2vw, 1.45rem); overflow-wrap: anywhere; }
+.farm-stat small { color: var(--muted); line-height: 1.4; }
+.farm-incomplete-warning, .farm-alert { display: flex; align-items: center; gap: 9px; padding: 12px 14px; border: 1px solid #f0d48b; border-radius: 12px; color: #704b00; background: #fff8e4; }
+.farm-alert { justify-content: space-between; color: var(--red-700); border-color: #efc5bc; background: var(--red-100); }
+.farm-alert button { flex: 0 0 auto; }
+.farm-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 13px; }
+.farm-form-grid > label, .farm-voice-transcript { display: grid; min-width: 0; gap: 6px; color: #303b31; font-size: .94rem; font-weight: 650; }
+.farm-form-grid input, .farm-form-grid select, .farm-voice-transcript textarea { width: 100%; min-width: 0; min-height: 46px; padding: 10px 12px; border: 1px solid #cbd6c8; border-radius: 10px; color: var(--ink); background: #fff; font: inherit; }
+.farm-form-grid input:focus, .farm-form-grid select:focus, .farm-voice-transcript textarea:focus { border-color: var(--green-700); outline: 3px solid rgba(46,125,50,.14); }
+.farm-field-wide { grid-column: 1 / -1; }
+.farm-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; grid-column: 1 / -1; }
+.farm-two-column { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 16px; }
+.farm-season-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 14px; }
+.farm-season-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: 10px 12px; min-width: 0; padding: 17px; border: 1px solid var(--line); border-radius: 15px; color: var(--ink); background: #fff; box-shadow: var(--shadow); }
+.farm-season-card:hover { color: var(--ink); border-color: #a9c2a4; transform: translateY(-2px); }
+.farm-season-card .farm-season-icon { width: 44px; height: 44px; grid-row: span 2; }
+.farm-season-title h3 { margin: 0 0 4px; color: var(--green-900); font-size: 1.12rem; }
+.farm-season-title span, .farm-season-card p, .farm-season-result span { color: var(--muted); font-size: .9rem; }
+.farm-season-card p { grid-column: 1 / -1; margin: 0; }
+.farm-season-result { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px; grid-column: 1 / -1; padding-top: 10px; border-top: 1px solid var(--line); }
+.farm-season-result strong { color: var(--green-900); font-size: .95rem; }
+.farm-bars { display: grid; gap: 13px; }
+.farm-bar-row { display: grid; gap: 6px; }
+.farm-bar-label { display: flex; justify-content: space-between; gap: 12px; color: var(--ink); font-size: .9rem; }
+.farm-bar-label span { overflow-wrap: anywhere; }
+.farm-bar-track { height: 10px; overflow: hidden; border-radius: 999px; background: #edf2e9; }
+.farm-bar-track span { display: block; height: 100%; border-radius: inherit; background: var(--green-700); }
+.farm-muted { color: var(--muted); }
+.farm-voice-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 13px; margin: 15px 0; }
+.farm-mic-button { display: inline-flex; min-width: 160px; min-height: 58px; align-items: center; justify-content: center; gap: 10px; padding: 12px 17px; border: 0; border-radius: 15px; color: #fff; background: var(--green-900); font-weight: 750; box-shadow: 0 5px 16px rgba(27,94,32,.18); }
+.farm-mic-button:hover { background: var(--green-700); }
+.farm-voice-status { color: var(--muted); font-size: .9rem; }
+.farm-voice-transcript { margin: 12px 0; }
+.farm-voice-transcript textarea { resize: vertical; }
+.farm-confirmation-card { display: grid; gap: 13px; margin-top: 18px; padding: 16px; border: 1px solid #d5e4d1; border-radius: 14px; background: #f7faf4; }
+.farm-confirmation-card .farm-section-title { margin: 0; }
+.farm-confirmation-card p { margin: 0; }
+.farm-history-list { display: grid; margin-top: 15px; }
+.farm-history-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.farm-history-row > div:first-child { min-width: 0; }
+.farm-history-row strong { overflow-wrap: anywhere; }
+.farm-history-row p { margin: 4px 0 0; color: var(--muted); font-size: .88rem; overflow-wrap: anywhere; }
+.farm-row-actions { display: flex; gap: 5px; }
+.farm-icon-button { display: grid; width: 44px; height: 44px; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 10px; color: var(--green-900); background: #fff; }
+.farm-icon-button:hover { color: var(--green-900); background: var(--green-100); }
+.farm-delete-button { color: var(--red-700); }
+.farm-delete-button:hover { color: var(--red-700); background: var(--red-100); }
+@media (max-width: 760px) {
+  .farm-two-column { grid-template-columns: 1fr; }
+}
+@media (max-width: 680px) {
+  .farm-page { gap: 15px; }
+  .farm-page-heading, .farm-detail-heading { align-items: flex-start; }
+  .farm-panel { padding: 16px; }
+  .farm-summary-grid { grid-template-columns: 1fr 1fr; gap: 9px; }
+  .farm-stat { min-height: 125px; padding: 13px; }
+  .farm-stat:last-child { grid-column: 1 / -1; }
+  .farm-form-grid { grid-template-columns: minmax(0, 1fr); gap: 11px; }
+  .farm-field-wide, .farm-form-actions { grid-column: auto; }
+  .farm-form-actions > button { width: 100%; }
+  .farm-history-row { grid-template-columns: minmax(0, 1fr) auto; gap: 7px; }
+  .farm-row-actions { grid-column: 1 / -1; justify-content: flex-end; }
+  .farm-incomplete-warning, .farm-alert { align-items: flex-start; }
+  .farm-alert { flex-direction: column; }
+}

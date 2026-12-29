@@ -314,3 +314,111 @@ Authorization: Bearer {{farmerToken}}
 Content-Type: application/json
 
 {"currentPassword":"incorrect","newPassword":"NewPassword@123"}
+
+### 38. Create a crop season (farmer only)
+# @name createCropSeason
+POST {{base}}/api/farm/crop-seasons
+Authorization: Bearer {{farmerToken}}
+Content-Type: application/json
+
+{
+  "cropName": "Soybean",
+  "seasonLabel": "Kharif",
+  "seasonYear": 2026,
+  "sowingDate": "2026-06-15",
+  "landSize": 2.5,
+  "landUnit": "ACRE",
+  "estimatedRevenue": 45000
+}
+
+@cropSeasonId = {{createCropSeason.response.body.$.id}}
+
+### 39. List my crop seasons
+GET {{base}}/api/farm/crop-seasons/mine
+Authorization: Bearer {{farmerToken}}
+
+### 40. Add an expense
+# @name createFarmExpense
+POST {{base}}/api/farm/crop-seasons/{{cropSeasonId}}/expenses
+Authorization: Bearer {{farmerToken}}
+Content-Type: application/json
+
+{
+  "category": "SEEDS",
+  "amount": 5200,
+  "expenseDate": "2026-06-16",
+  "note": "Certified seed"
+}
+
+@farmExpenseId = {{createFarmExpense.response.body.$.id}}
+
+### 41. Update an expense
+PUT {{base}}/api/farm/crop-seasons/{{cropSeasonId}}/expenses/{{farmExpenseId}}
+Authorization: Bearer {{farmerToken}}
+Content-Type: application/json
+
+{
+  "category": "SEED",
+  "amount": 5400,
+  "expenseDate": "2026-06-16",
+  "note": "Certified seed, updated amount"
+}
+
+### 42. Add a harvest sale
+POST {{base}}/api/farm/crop-seasons/{{cropSeasonId}}/sales
+Authorization: Bearer {{farmerToken}}
+Content-Type: application/json
+
+{
+  "quantitySoldQuintals": 10,
+  "pricePerQuintal": 4600,
+  "saleDate": "2026-12-01",
+  "buyerNote": "Local buyer"
+}
+
+### 43. Review season and overall profit summaries
+GET {{base}}/api/farm/crop-seasons/{{cropSeasonId}}/summary
+Authorization: Bearer {{farmerToken}}
+
+###
+GET {{base}}/api/farm/summary
+Authorization: Bearer {{farmerToken}}
+
+### 44. Add fertilizer and treatment history
+POST {{base}}/api/farm/crop-seasons/{{cropSeasonId}}/fertilizers
+Authorization: Bearer {{farmerToken}}
+Content-Type: application/json
+
+{
+  "fertilizerName": "Urea",
+  "quantity": "25 kg",
+  "cost": 900,
+  "applicationDate": "2026-07-01",
+  "observation": "Sample history entry"
+}
+
+###
+POST {{base}}/api/farm/crop-seasons/{{cropSeasonId}}/treatments
+Authorization: Bearer {{farmerToken}}
+Content-Type: application/json
+
+{
+  "diseaseOrPest": "Aphids",
+  "observedDate": "2026-08-03",
+  "treatmentName": "Neem oil",
+  "quantity": "500 ml",
+  "cost": 250,
+  "applicationDate": "2026-08-04",
+  "observation": "Sample history entry"
+}
+
+### 45. Parse voice/text transcript; response requires explicit review before any save
+POST {{base}}/api/farm/voice-expense/parse
+Authorization: Bearer {{farmerToken}}
+Content-Type: application/json
+
+{"transcript":"seed 1200"}
+
+### 46. Other roles cannot view farmer farm records - expected 403
+GET {{base}}/api/farm/crop-seasons/{{cropSeasonId}}
+Authorization: Bearer {{buyerToken}}

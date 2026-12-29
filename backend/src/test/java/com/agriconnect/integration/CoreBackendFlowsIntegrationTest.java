@@ -1,5 +1,9 @@
 package com.agriconnect.integration;
 
+import com.agriconnect.entity.Role;
+import com.agriconnect.entity.User;
+import com.agriconnect.repository.UserRepository;
+import com.agriconnect.security.JwtService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -10,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -24,6 +29,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CoreBackendFlowsIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper objectMapper;
+    @Autowired UserRepository users;
+    @Autowired JwtService jwtService;
 
     @Test
     void registerAndLoginReturnJwt() throws Exception {
@@ -626,7 +633,9 @@ class CoreBackendFlowsIntegrationTest {
         MvcResult season = mvc.perform(post("/api/farm/crop-seasons")
                         .header("Authorization", "Bearer " + farmerToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"cropName\":\"ProfileGuardCrop\",\"seasonLabel\":\"2026 Kharif\"}"))
+                        .content("""
+                                {"cropName":"ProfileGuardCrop","seasonLabel":"Kharif","seasonYear":2026,"sowingDate":"2026-06-15","landSize":2,"landUnit":"ACRE"}
+                                """))
                 .andExpect(status().isCreated()).andReturn();
         long seasonId = objectMapper.readTree(season.getResponse().getContentAsString()).get("id").asLong();
         mvc.perform(get("/api/farm/crop-seasons/mine").header("Authorization", "Bearer " + buyerToken))
@@ -634,6 +643,141 @@ class CoreBackendFlowsIntegrationTest {
         mvc.perform(get("/api/farm/crop-seasons/" + seasonId + "/summary")
                         .header("Authorization", "Bearer " + buyerToken))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void farmRecordsArePrivateAndSalesExpensesProduceOnlyCompleteProfit() throws Exception {
+        String suffix = UUID.randomUUID().toString();
+        String farmerToken = registerAndLogin("farm-owner-" + suffix + "@example.com", "FARMER");
+        String otherFarmerToken = registerAndLogin("farm-other-" + suffix + "@example.com", "FARMER");
+        String buyerToken = registerAndLogin("farm-buyer-" + suffix + "@example.com", "BUYER");
+        String transportToken = registerAndLogin("farm-transport-" + suffix + "@example.com", "TRANSPORT_PROVIDER");
+        String adminToken = createAdminToken("farm-admin-" + suffix + "@example.com");
+
+        MvcResult seasonResult = mvc.perform(post("/api/farm/crop-seasons")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"cropName":"FarmPrivacySoy","seasonLabel":"Kharif","seasonYear":2026,"sowingDate":"2026-06-15","landSize":5.5,"landUnit":"ACRE","estimatedRevenue":60000}
+                                """))
+                .andExpect(status().isCreated()).andReturn();
+        JsonNode season = objectMapper.readTree(seasonResult.getResponse().getContentAsString());
+        long seasonId = season.get("id").asLong();
+        assertThat(season.get("landUnit").asText()).isEqualTo("ACRE");
+        assertThat(objectMapper.readTree(mvc.perform(get("/api/farm/crop-seasons/" + seasonId)
+                        .header("Authorization", "Bearer " + farmerToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .get("sowingDate").asText()).isEqualTo("2026-06-15");
+
+        JsonNode otherFarmerSeasons = objectMapper.readTree(mvc.perform(get("/api/farm/crop-seasons/mine")
+                        .header("Authorization", "Bearer " + otherFarmerToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(otherFarmerSeasons).isEmpty();
+        mvc.perform(get("/api/farm/crop-seasons/" + seasonId)
+                        .header("Authorization", "Bearer " + otherFarmerToken))
+                .andExpect(status().isForbidden());
+
+        for (String token : List.of(buyerToken, transportToken, adminToken)) {
+            mvc.perform(get("/api/farm/crop-seasons/mine").header("Authorization", "Bearer " + token))
+                    .andExpect(status().isForbidden());
+            mvc.perform(get("/api/farm/crop-seasons/" + seasonId).header("Authorization", "Bearer " + token))
+                    .andExpect(status().isForbidden());
+            mvc.perform(get("/api/farm/crop-seasons/" + seasonId + "/summary")
+                            .header("Authorization", "Bearer " + token))
+                    .andExpect(status().isForbidden());
+        }
+
+        MvcResult expenseResult = mvc.perform(post("/api/farm/crop-seasons/" + seasonId + "/expenses")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"category":"SEEDS","amount":1000,"expenseDate":"2026-06-20","note":"Soybean seed"}
+                                """))
+                .andExpect(status().isCreated()).andReturn();
+        long expenseId = objectMapper.readTree(expenseResult.getResponse().getContentAsString()).get("id").asLong();
+        mvc.perform(put("/api/farm/crop-seasons/" + seasonId + "/expenses/" + expenseId)
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"category":"SEEDS","amount":1500,"expenseDate":"2026-06-20","note":"Updated seed cost"}
+                                """))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/farm/crop-seasons/" + seasonId + "/expenses/" + expenseId)
+                        .header("Authorization", "Bearer " + otherFarmerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"category":"SEEDS","amount":1,"expenseDate":"2026-06-20","note":"Not owner"}
+                                """))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/farm/crop-seasons/" + seasonId + "/expenses")
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(post("/api/farm/crop-seasons/" + seasonId + "/sales")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"quantitySoldQuintals":10,"pricePerQuintal":5000,"saleDate":"2026-12-10","buyerNote":"Local purchaser"}
+                                """))
+                .andExpect(status().isCreated());
+
+        mvc.perform(post("/api/farm/crop-seasons/" + seasonId + "/fertilizers")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fertilizerName":"Urea","quantity":"20 kg","cost":800,"applicationDate":"2026-07-01","observation":"Applied before rain"}
+                                """))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/farm/crop-seasons/" + seasonId + "/treatments")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"diseaseOrPest":"Leaf spot","treatmentName":"Neem treatment","quantity":"2 L","applicationDate":"2026-07-05","observation":"Small affected area"}
+                                """))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/farm/crop-seasons/" + seasonId + "/treatments")
+                        .header("Authorization", "Bearer " + otherFarmerToken))
+                .andExpect(status().isForbidden());
+
+        JsonNode summary = objectMapper.readTree(mvc.perform(get("/api/farm/crop-seasons/" + seasonId + "/summary")
+                        .header("Authorization", "Bearer " + farmerToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(summary.get("totalExpenses").decimalValue()).isEqualByComparingTo("1500");
+        assertThat(summary.get("actualRevenue").decimalValue()).isEqualByComparingTo("50000");
+        assertThat(summary.get("netResult").decimalValue()).isEqualByComparingTo("48500");
+        assertThat(summary.get("complete").asBoolean()).isTrue();
+
+        JsonNode overall = objectMapper.readTree(mvc.perform(get("/api/farm/summary")
+                        .header("Authorization", "Bearer " + farmerToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(overall.get("netResult").decimalValue()).isEqualByComparingTo("48500");
+        assertThat(overall.get("complete").asBoolean()).isTrue();
+        mvc.perform(post("/api/farm/voice-expense/parse")
+                        .header("Authorization", "Bearer " + buyerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"transcript\":\"2000 rupees fertilizer\"}"))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(delete("/api/farm/crop-seasons/" + seasonId + "/expenses/" + expenseId)
+                        .header("Authorization", "Bearer " + farmerToken))
+                .andExpect(status().isNoContent());
+        JsonNode incomplete = objectMapper.readTree(mvc.perform(get("/api/farm/crop-seasons/" + seasonId + "/summary")
+                        .header("Authorization", "Bearer " + farmerToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(incomplete.get("complete").asBoolean()).isFalse();
+        assertThat(incomplete.get("netResult").isNull()).isTrue();
+    }
+
+    private String createAdminToken(String email) {
+        User admin = new User();
+        admin.setName("Farm API admin");
+        admin.setEmail(email);
+        admin.setPasswordHash("test-only");
+        admin.setMobile("9876500000");
+        admin.setDistrict("Indore");
+        admin.setRole(Role.ADMIN);
+        users.save(admin);
+        return jwtService.generateToken(email, Role.ADMIN.name());
     }
 
     private String registerAndLogin(String email, String role) throws Exception {

@@ -96,8 +96,8 @@ The frontend defaults to real API mode. Set `VITE_API_URL` if the backend is not
 `http://localhost:8080`. Authentication tokens are persisted in local storage and sent
 as bearer tokens. Marketplace, ranked matching, private offers, deals, and transaction history
 use the backend APIs.
-Deals and private transaction history use the backend in real API mode. Farm records and
-transport dashboards are still being connected and do not show mock records in real API mode.
+Farm records use the backend in real API mode: seasons, expenses, sales/profit summaries,
+fertilizer and treatment history, and voice/text expense parsing are farmer-private.
 Navigation is role-specific: farmers see Marketplace, Matches, Offers, Deals, Farm Records,
 Transport, and Profile; buyers see the same except Farm Records; transport providers see
 Transport, Deals, and Profile; admins see only Admin and Profile. The header includes the signed-in
@@ -165,6 +165,13 @@ cd frontend && npm run build
 Profile integration coverage includes self-only updates, immutable role/email, buyer and transport
 provider fields, password verification, and farmer-only farm APIs.
 
+Farm records are available from the farmer navigation or the dashboard's **Farm Records** action.
+Create a crop season first, then add expenses, sales, fertilizer applications, or disease/pest
+treatments to that season. The profit summary separates estimated and recorded sale revenue and
+marks results incomplete until actual sales and expenses are recorded. Voice expense parsing only
+prefills a review form; the farmer must edit or confirm it before an expense is saved. Browsers
+without SpeechRecognition can use the typed transcript field.
+
 ### Deal lifecycle check
 
 Sign in as a farmer or buyer, then open **Deals**. Create a manual draft with the other party's
@@ -191,7 +198,7 @@ Full examples in [`api.http`](api.http).
 | Offers | `POST /api/offers` (listing or requirement target), `GET /api/offers/mine` (participants only), `POST /api/offers/{id}/counter|accept|reject` |
 | Deals | `POST /api/deals`, `POST /api/deals/from-offer/{offerId}`, `GET /api/deals/mine`, `GET /api/deals/{id}`, `POST /api/deals/{id}/confirm`, `PATCH /api/deals/{id}/status`, `POST/GET /api/deals/{id}/payments` |
 | Connections / history | `POST/GET/DELETE /api/connections...`, `GET /api/connections/{id}/deals`, `GET /api/history/mine` |
-| Farm | `POST/GET /api/farm/crop-seasons...`, `.../expenses`, `.../summary`, `.../fertilizers`, `.../treatments`, `POST /api/farm/voice-expense/parse` |
+| Farm (farmer only) | `POST/GET /api/farm/crop-seasons...`, `GET /api/farm/summary`, `POST/GET/PUT/DELETE .../expenses`, `POST/GET .../sales`, `GET .../summary`, `POST/GET .../fertilizers`, `POST/GET .../treatments`, `POST /api/farm/voice-expense/parse` |
 | Transport | `GET/POST /api/transport/vehicles`, `POST /api/transport/estimate`, `POST/GET /api/transport/bookings...` |
 | Admin / catalog / reports | `GET /api/admin/stats|users|reports`, `PATCH /api/admin/...`, `GET /api/crops`, `POST /api/reports` |
 | Health | `GET /actuator/health` |

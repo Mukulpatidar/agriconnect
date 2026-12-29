@@ -69,16 +69,32 @@ public final class Dtos {
     d.getDeliveryLocation(),d.getExpectedDeliveryDate(),d.getPaymentDueDate(),d.getPaymentTerms(),
     d.isFarmerConfirmed(),d.isBuyerConfirmed(),d.getAcceptedOffer()==null?null:d.getAcceptedOffer().getId(),
     d.getStatus(),d.getPaymentStatus());}}
- public record CropSeasonRequest(@NotBlank String cropName,@NotBlank String seasonLabel,
-   @PositiveOrZero BigDecimal estimatedRevenue,@PositiveOrZero BigDecimal actualRevenue){}
- public record CropSeasonResponse(Long id,String cropName,String seasonLabel,BigDecimal estimatedRevenue,BigDecimal actualRevenue){
-   public static CropSeasonResponse from(CropSeason c){return new CropSeasonResponse(c.getId(),c.getCropName(),c.getSeasonLabel(),c.getEstimatedRevenue(),c.getActualRevenue());}}
- public record ExpenseRequest(@NotNull ExpenseCategory category,@Positive BigDecimal amount,LocalDate expenseDate,String note){}
+ public record CropSeasonRequest(@NotBlank @Size(max=120) String cropName,
+   @NotBlank @Size(max=120) String seasonLabel,@NotNull @Min(1900) @Max(2200) Integer seasonYear,
+   @NotNull LocalDate sowingDate,@NotNull @Positive BigDecimal landSize,@NotNull LandUnit landUnit,
+   @PositiveOrZero BigDecimal estimatedRevenue){}
+ public record CropSeasonResponse(Long id,String cropName,String seasonLabel,Integer seasonYear,
+   LocalDate sowingDate,BigDecimal landSize,LandUnit landUnit,BigDecimal estimatedRevenue,BigDecimal actualRevenue){
+   public static CropSeasonResponse from(CropSeason c){return new CropSeasonResponse(c.getId(),c.getCropName(),
+    c.getSeasonLabel(),c.getSeasonYear(),c.getSowingDate(),c.getLandSize(),c.getLandUnit(),
+    c.getEstimatedRevenue(),c.getActualRevenue());}}
+ public record ExpenseRequest(@NotNull ExpenseCategory category,@NotNull @Positive BigDecimal amount,
+   @NotNull LocalDate expenseDate,@Size(max=500) String note){}
  public record ExpenseResponse(Long id,ExpenseCategory category,BigDecimal amount,LocalDate expenseDate,String note){
    public static ExpenseResponse from(Expense e){return new ExpenseResponse(e.getId(),e.getCategory(),e.getAmount(),e.getExpenseDate(),e.getNote());}}
- public record SeasonSummary(Long cropSeasonId,String cropName,String seasonLabel,BigDecimal totalExpenses,
-   Map<ExpenseCategory,BigDecimal> expensesByCategory,BigDecimal revenueUsed,boolean revenueIsActual,
-   BigDecimal netResult,boolean complete){}
+ public record HarvestSaleRequest(@NotNull @Positive BigDecimal quantitySoldQuintals,
+   @NotNull @Positive BigDecimal pricePerQuintal,@NotNull LocalDate saleDate,@Size(max=500) String buyerNote){}
+ public record HarvestSaleResponse(Long id,BigDecimal quantitySoldQuintals,BigDecimal pricePerQuintal,
+   BigDecimal income,LocalDate saleDate,String buyerNote){
+   public static HarvestSaleResponse from(HarvestSale s){return new HarvestSaleResponse(s.getId(),
+    s.getQuantitySoldQuintals(),s.getPricePerQuintal(),s.getQuantitySoldQuintals().multiply(s.getPricePerQuintal()),
+    s.getSaleDate(),s.getBuyerNote());}}
+ public record SeasonSummary(Long cropSeasonId,String cropName,String seasonLabel,Integer seasonYear,
+   BigDecimal totalExpenses,Map<ExpenseCategory,BigDecimal> expensesByCategory,
+   BigDecimal estimatedRevenue,BigDecimal actualRevenue,BigDecimal netResult,boolean complete,
+   String incompletenessReason){}
+ public record FarmSummary(BigDecimal totalExpenses,BigDecimal estimatedRevenue,BigDecimal actualRevenue,
+   BigDecimal netResult,boolean complete,List<SeasonSummary> seasons){}
 
  public record PhotoRequest(@NotBlank String photoUrl){}
  public record ContactResponse(Long userId,String name,String mobile,String whatsappLink,String note){}
@@ -97,10 +113,13 @@ public final class Dtos {
    public static DealPaymentResponse from(DealPayment p){return new DealPaymentResponse(p.getId(),p.getAmount(),p.getPaymentDate(),p.getMethod(),p.getNote());}}
  public record ConnectionRequest(@NotNull Long connectionUserId,@Size(max=500) String note){}
  public record ConnectionResponse(Long id,Long connectionUserId,String connectionName,Role connectionRole,String district,String note){}
- public record FertilizerRequest(@NotBlank String fertilizerName,String quantity,@PositiveOrZero BigDecimal cost,LocalDate applicationDate,String observation){}
+ public record FertilizerRequest(@NotBlank @Size(max=200) String fertilizerName,@Size(max=100) String quantity,
+   @PositiveOrZero BigDecimal cost,@NotNull LocalDate applicationDate,@Size(max=500) String observation){}
  public record FertilizerResponse(Long id,String fertilizerName,String quantity,BigDecimal cost,LocalDate applicationDate,String observation){
    public static FertilizerResponse from(FertilizerRecord f){return new FertilizerResponse(f.getId(),f.getFertilizerName(),f.getQuantity(),f.getCost(),f.getApplicationDate(),f.getObservation());}}
- public record TreatmentRequest(@NotBlank String diseaseOrPest,LocalDate observedDate,String treatmentName,String quantity,@PositiveOrZero BigDecimal cost,LocalDate applicationDate,String observation,String photoUrl){}
+ public record TreatmentRequest(@NotBlank @Size(max=200) String diseaseOrPest,LocalDate observedDate,
+   @Size(max=200) String treatmentName,@Size(max=100) String quantity,@PositiveOrZero BigDecimal cost,
+   @NotNull LocalDate applicationDate,@Size(max=500) String observation,@Size(max=1000) String photoUrl){}
  public record TreatmentResponse(Long id,String diseaseOrPest,LocalDate observedDate,String treatmentName,String quantity,BigDecimal cost,LocalDate applicationDate,String observation,String photoUrl){
    public static TreatmentResponse from(CropTreatment t){return new TreatmentResponse(t.getId(),t.getDiseaseOrPest(),t.getObservedDate(),t.getTreatmentName(),t.getQuantity(),t.getCost(),t.getApplicationDate(),t.getObservation(),t.getPhotoUrl());}}
  public record VehicleRequest(@NotBlank String vehicleType,String registrationNumber,@PositiveOrZero BigDecimal loadCapacityQuintals,String serviceAreas,@PositiveOrZero BigDecimal indicativeRatePerKm){}

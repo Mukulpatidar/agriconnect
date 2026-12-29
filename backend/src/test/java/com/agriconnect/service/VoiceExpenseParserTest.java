@@ -13,4 +13,11 @@ class VoiceExpenseParserTest {
  @Test void unknownCategoryFallsBackToOther(){
   var r=VoiceExpenseParser.parse("500 rupaye kharcha hua");
   assertEquals(ExpenseCategory.OTHER,r.category());}
+ @Test void parsesDevanagariDigitsAndHindiCategoryAndCrop(){
+  var r=VoiceExpenseParser.parse("आज सोयाबीन के लिए २००० रुपये का खाद खरीदा");
+  assertEquals("soybean",r.cropName());
+  assertEquals(ExpenseCategory.FERTILIZER,r.category());
+  assertEquals(new BigDecimal("2000"),r.amount());
+  assertTrue(r.requiresConfirmation());
+ }
 }

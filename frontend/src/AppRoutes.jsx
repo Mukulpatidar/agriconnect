@@ -4,6 +4,7 @@ import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useLocation, useN
 import { useAuth } from './auth/AuthContext.jsx'
 import AppShell from './layout/AppShell.jsx'
 import DealsPage from './deals/DealsPage.jsx'
+import FarmPage from './farm/FarmPage.jsx'
 import HistoryPage from './deals/HistoryPage.jsx'
 import MatchingPage from './marketplace/MatchingPage.jsx'
 import MarketplaceHub from './marketplace/MarketplaceHub.jsx'
@@ -150,8 +151,9 @@ function WorkspaceRoutes() {
           <Route path="/history" element={<RoleRoute user={user} roles={['FARMER', 'BUYER', 'TRANSPORT_PROVIDER']}><HistoryPage user={user} lang={lang} onBack={() => navigate('/deals')} /></RoleRoute>} />
           <Route path="/profile" element={<ProfilePage onLanguageChange={changeProfileLanguage} lang={lang} />} />
           <Route path="/admin" element={<RoleRoute user={user} roles={['ADMIN']}><AdminPage lang={lang} /></RoleRoute>} />
-          <Route path="/farm" element={<RoleRoute user={user} roles={['FARMER']}><NotConnectedPage kind="farm" lang={lang} /></RoleRoute>} />
-          <Route path="/transport" element={<RoleRoute user={user} roles={['FARMER', 'BUYER', 'TRANSPORT_PROVIDER']}><NotConnectedPage kind="transport" lang={lang} /></RoleRoute>} />
+          <Route path="/farm" element={<RoleRoute user={user} roles={['FARMER']}><FarmPage lang={lang} /></RoleRoute>} />
+          <Route path="/farm/seasons/:seasonId" element={<RoleRoute user={user} roles={['FARMER']}><FarmPage lang={lang} /></RoleRoute>} />
+          <Route path="/transport" element={<RoleRoute user={user} roles={['FARMER', 'BUYER', 'TRANSPORT_PROVIDER']}><NotConnectedPage lang={lang} /></RoleRoute>} />
           <Route path="*" element={<MissingPage lang={lang} />} />
         </Route>
       </Routes>
@@ -160,17 +162,17 @@ function WorkspaceRoutes() {
   )
 }
 
-function NotConnectedPage({ kind, lang }) {
+function NotConnectedPage({ lang }) {
   const transport = kind === 'transport'
   const text = lang === 'hi'
     ? {
-      title: transport ? 'परिवहन' : 'खेत का हिसाब',
-      body: transport ? 'यह अनुभाग अभी वास्तविक API डेटा नहीं दिखाता।' : 'खेत रिकॉर्ड के लिए वास्तविक पेज अभी उपलब्ध नहीं है।',
+      title: 'परिवहन',
+      body: 'यह अनुभाग अभी वास्तविक API डेटा नहीं दिखाता।',
       link: 'मार्केटप्लेस खोलें'
     }
     : {
-      title: transport ? 'Transport' : 'Farm records',
-      body: transport ? 'This section is not connected to live API data yet.' : 'The real-data farm records page is not available yet.',
+      title: 'Transport',
+      body: 'This section is not connected to live API data yet.',
       link: 'Open marketplace'
     }
   return <EmptyState title={text.title} description={text.body} action={<Link className="button-outline" to="/marketplace/listings">{text.link}</Link>} />
