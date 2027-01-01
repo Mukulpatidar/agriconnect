@@ -228,4 +228,112 @@ class AgmarknetMandiPriceProviderTest {
         assertThat(rows.get(0).sample()).isTrue();
         assertThat(rows.get(0).source()).contains("SAMPLE");
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void multiPageFetchStopsAtPartialPageOrTotal() throws Exception {
+        String todayDmy = LocalDate.now(ZoneId.of("Asia/Kolkata")).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        String page1 = """
+                {
+                  "total": 3,
+                  "records": [
+                    {"state":"Madhya Pradesh","district":"Mandsaur","market":"Sitamau APMC","commodity":"Soyabean","variety":"Yellow","grade":"FAQ","arrival_date":"%s","min_price":"4300","max_price":"4700","modal_price":"4500"},
+                    {"state":"Madhya Pradesh","district":"Mandsaur","market":"Shamgarh APMC","commodity":"Wheat","variety":"Lokwan","grade":"FAQ","arrival_date":"%s","min_price":"2300","max_price":"2500","modal_price":"2420"}
+                  ]
+                }
+                """.formatted(todayDmy, todayDmy);
+        String page2 = """
+                {
+                  "total": 3,
+                  "records": [
+                    {"state":"Madhya Pradesh","district":"Mandsaur","market":"Mandsaur APMC","commodity":"Wheat","variety":"Sharbati","grade":"FAQ","arrival_date":"%s","min_price":"2600","max_price":"2900","modal_price":"2750"}
+                  ]
+                }
+                """.formatted(todayDmy);
+
+        HttpResponse<String> r1 = mock(HttpResponse.class);
+        when(r1.statusCode()).thenReturn(200);
+        when(r1.body()).thenReturn(page1);
+        HttpResponse<String> r2 = mock(HttpResponse.class);
+        when(r2.statusCode()).thenReturn(200);
+        when(r2.body()).thenReturn(page2);
+        when(httpClient.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenReturn(r1, r2);
+
+        AgmarknetMandiPriceProvider provider = new AgmarknetMandiPriceProvider(
+                repo, crops, sampleFallback, mapper, httpClient,
+                "FAKE_KEY", "https://example.test/mandi", 2, 10, 5, 0, "");
+
+        MandiRefreshResponse res = provider.refresh(null, null, null);
+        assertThat(res.success()).isTrue();
+        assertThat(res.pagesFetched()).isEqualTo(2);
+        assertThat(res.totalAvailable()).isEqualTo(3);
+        assertThat(res.fetchedCount()).isEqualTo(3);
+        assertThat(res.upsertedCount()).isEqualTo(3);
+        assertThat(db).hasSize(3);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void stopsWhenTotalReachedEvenOnFullPage() throws Exception {
+        String todayDmy = LocalDate.now(ZoneId.of("Asia/Kolkata")).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        String exactPage = """
+                {
+                  "total": 2,
+                  "records": [
+                    {"state":"Madhya Pradesh","district":"Mandsaur","market":"Sitamau APMC","commodity":"Soyabean","variety":"Yellow","grade":"FAQ","arrival_date":"%s","min_price":"4300","max_price":"4700","modal_price":"4500"},
+                    {"state":"Madhya Pradesh","district":"Mandsaur","market":"Shamgarh APMC","commodity":"Wheat","variety":"Lokwan","grade":"FAQ","arrival_date":"%s","min_price":"2300","max_price":"2500","modal_price":"2420"}
+                  ]
+                }
+                """.formatted(todayDmy, todayDmy);
+
+        HttpResponse<String> r1 = mock(HttpResponse.class);
+        when(r1.statusCode()).thenReturn(200);
+        when(r1.body()).thenReturn(exactPage);
+        HttpResponse<String> shouldNotBeCalled = mock(HttpResponse.class);
+        when(shouldNotBeCalled.statusCode()).thenReturn(500);
+        when(httpClient.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenReturn(r1, shouldNotBeCalled);
+
+        AgmarknetMandiPriceProvider provider = new AgmarknetMandiPriceProvider(
+                repo, crops, sampleFallback, mapper, httpClient,
+                "FAKE_KEY", "https://example.test/mandi", 2, 10, 5, 0, "");
+
+        MandiRefreshResponse res = provider.refresh(null, null, null);
+        assertThat(res.success()).isTrue();
+        assertThat(res.pagesFetched()).isEqualTo(1);
+        assertThat(res.fetchedCount()).isEqualTo(2);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void midPaginationFailureKeepsAlreadySavedRowsAndReportsPartial() throws Exception {
+        String todayDmy = LocalDate.now(ZoneId.of("Asia/Kolkata")).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        String page1 = """
+                {
+                  "total": 4,
+                  "records": [
+                    {"state":"Madhya Pradesh","district":"Mandsaur","market":"Sitamau APMC","commodity":"Soyabean","variety":"Yellow","grade":"FAQ","arrival_date":"%s","min_price":"4300","max_price":"4700","modal_price":"4500"},
+                    {"state":"Madhya Pradesh","district":"Mandsaur","market":"Shamgarh APMC","commodity":"Wheat","variety":"Lokwan","grade":"FAQ","arrival_date":"%s","min_price":"2300","max_price":"2500","modal_price":"2420"}
+                  ]
+                }
+                """.formatted(todayDmy, todayDmy);
+
+        HttpResponse<String> r1 = mock(HttpResponse.class);
+        when(r1.statusCode()).thenReturn(200);
+        when(r1.body()).thenReturn(page1);
+        HttpResponse<String> r2Fail = mock(HttpResponse.class);
+        when(r2Fail.statusCode()).thenReturn(503);
+        when(httpClient.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenReturn(r1, r2Fail);
+
+        AgmarknetMandiPriceProvider provider = new AgmarknetMandiPriceProvider(
+                repo, crops, sampleFallback, mapper, httpClient,
+                "SECRET_MID_KEY", "https://example.test/mandi", 2, 10, 5, 0, "");
+
+        MandiRefreshResponse res = provider.refresh(null, null, null);
+        assertThat(res.success()).isFalse();
+        assertThat(res.pagesFetched()).isEqualTo(1);
+        assertThat(res.fetchedCount()).isEqualTo(2);
+        assertThat(res.upsertedCount()).isEqualTo(2);
+        assertThat(res.message()).contains("Partial refresh").doesNotContain("SECRET_MID_KEY");
+        assertThat(db).hasSize(2);
+    }
 }

@@ -14,7 +14,7 @@ public interface MandiPriceProvider {
  }
  String sourceLabel();
  default MandiRefreshResponse refresh(String state,String district,String commodity){
-  return new MandiRefreshResponse(0,0,null,sourceLabel(),true,false,
+  return new MandiRefreshResponse(0,0,0,null,null,sourceLabel(),true,false,
     "Live Agmarknet refresh unavailable; showing clearly labelled sample data.");
  }
 }

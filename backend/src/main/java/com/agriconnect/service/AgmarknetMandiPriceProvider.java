@@ -75,8 +75,8 @@ public class AgmarknetMandiPriceProvider implements MandiPriceProvider {
             ObjectMapper objectMapper,
             @Value("${app.mandi.api-key:}") String apiKey,
             @Value("${app.mandi.base-url:" + DEFAULT_RESOURCE_URL + "}") String baseUrl,
-            @Value("${app.mandi.page-size:100}") int pageSize,
-            @Value("${app.mandi.max-pages:5}") int maxPages,
+            @Value("${app.mandi.page-size:1000}") int pageSize,
+            @Value("${app.mandi.max-pages:30}") int maxPages,
             @Value("${app.mandi.timeout-seconds:15}") int timeoutSeconds,
             @Value("${app.mandi.max-retries:2}") int maxRetries,
             @Value("${app.mandi.default-state:}") String defaultState) {
@@ -105,8 +105,8 @@ public class AgmarknetMandiPriceProvider implements MandiPriceProvider {
         this.httpClient = httpClient;
         this.apiKey = safe(apiKey);
         this.baseUrl = safe(baseUrl).isEmpty() ? DEFAULT_RESOURCE_URL : safe(baseUrl);
-        this.pageSize = Math.max(1, Math.min(pageSize, 500));
-        this.maxPages = Math.max(1, Math.min(maxPages, 20));
+        this.pageSize = Math.max(1, Math.min(pageSize, 10000));
+        this.maxPages = Math.max(1, Math.min(maxPages, 100));
         this.timeoutSeconds = Math.max(3, timeoutSeconds);
         this.maxRetries = Math.max(0, Math.min(maxRetries, 3));
         this.defaultState = safe(defaultState);
@@ -145,7 +145,7 @@ public class AgmarknetMandiPriceProvider implements MandiPriceProvider {
     @Override
     public MandiRefreshResponse refresh(String state, String district, String commodity) {
         if (!isConfigured()) {
-            return new MandiRefreshResponse(0, 0, findLatestDate(true), sampleFallback.sourceLabel(),
+            return new MandiRefreshResponse(0, 0, 0, null, findLatestDate(true), sampleFallback.sourceLabel(),
                     true, false,
                     "DATA_GOV_IN_API_KEY is not configured; keeping clearly labelled SAMPLE data.");
         }
@@ -154,41 +154,66 @@ public class AgmarknetMandiPriceProvider implements MandiPriceProvider {
         String effectiveDistrict = safe(district);
         String effectiveCommodity = safe(commodity);
 
-        List<JsonNode> allRecords = new ArrayList<>();
+        int fetched = 0;
+        int upserted = 0;
+        int pagesFetched = 0;
+        Integer totalAvailable = null;
+
         try {
             for (int page = 0; page < maxPages; page++) {
                 int offset = page * pageSize;
                 String jsonBody = fetchPageWithRetry(effectiveState, effectiveDistrict, effectiveCommodity, pageSize, offset);
                 JsonNode root = objectMapper.readTree(jsonBody);
+                if (totalAvailable == null && root.hasNonNull("total")) {
+                    int parsedTotal = root.path("total").asInt(-1);
+                    if (parsedTotal >= 0) {
+                        totalAvailable = parsedTotal;
+                    }
+                }
                 JsonNode records = root.path("records");
                 if (!records.isArray() || records.isEmpty()) {
                     break;
                 }
+                List<JsonNode> pageRecords = new ArrayList<>(records.size());
                 for (JsonNode rec : records) {
-                    allRecords.add(rec);
+                    pageRecords.add(rec);
                 }
-                if (records.size() < pageSize) {
+                pagesFetched++;
+                fetched += pageRecords.size();
+                upserted += upsertRecords(pageRecords);
+
+                if (totalAvailable != null && offset + pageRecords.size() >= totalAvailable) {
                     break;
                 }
-                sleepQuietly(200);
+                if (pageRecords.size() < pageSize) {
+                    break;
+                }
+                sleepQuietly(150);
             }
         } catch (Exception e) {
             // Log safe message only — never log apiKey or full URL.
-            log.warn("Agmarknet mandi price refresh failed ({}). Keeping existing data.", e.getMessage());
+            log.warn("Agmarknet refresh interrupted after pagesFetched={}, fetched={}, upserted={}, totalAvailable={} ({}). Keeping already-saved data.",
+                    pagesFetched, fetched, upserted, totalAvailable, e.getMessage());
             LocalDate latest = findLatestDate(false);
-            return new MandiRefreshResponse(0, 0, latest,
-                    repo.existsBySampleFalse() ? AGMARKNET_SOURCE : sampleFallback.sourceLabel(),
-                    !repo.existsBySampleFalse(), false,
-                    "Agmarknet refresh failed: " + e.getMessage() + ". Existing saved prices were kept unchanged.");
+            boolean hasLive = repo.existsBySampleFalse();
+            String prefix = fetched > 0
+                    ? "Partial refresh: fetched " + fetched + " record(s) across " + pagesFetched
+                      + " page(s) (upserted " + upserted + ") before error: "
+                    : "Agmarknet refresh failed: ";
+            return new MandiRefreshResponse(fetched, upserted, pagesFetched, totalAvailable, latest,
+                    hasLive ? AGMARKNET_SOURCE : sampleFallback.sourceLabel(),
+                    !hasLive, false,
+                    prefix + e.getMessage() + ". Existing saved prices were kept intact.");
         }
 
-        int upserted = upsertRecords(allRecords);
         LocalDate latest = findLatestDate(false);
-        log.info("Agmarknet refresh completed: fetched={}, upserted={}, latestPriceDate={}",
-                allRecords.size(), upserted, latest);
-        return new MandiRefreshResponse(allRecords.size(), upserted, latest, AGMARKNET_SOURCE,
+        log.info("Agmarknet refresh completed: pagesFetched={}, fetched={}, upserted={}, totalAvailable={}, latestPriceDate={}",
+                pagesFetched, fetched, upserted, totalAvailable, latest);
+        return new MandiRefreshResponse(fetched, upserted, pagesFetched, totalAvailable, latest, AGMARKNET_SOURCE,
                 false, true,
-                "Fetched " + allRecords.size() + " record(s) and saved/updated " + upserted + " mandi price row(s).");
+                "Fetched " + fetched + " record(s) across " + pagesFetched + " page(s)"
+                        + (totalAvailable != null ? " of " + totalAvailable : "")
+                        + " and saved/updated " + upserted + " mandi price row(s).");
     }
 
     @Transactional
