@@ -147,8 +147,8 @@ public final class Dtos {
  public record TransportEstimateResponse(BigDecimal estimatedCost,String currency,boolean estimateOnly,String note){}
  public record TransportBookingRequest(Long dealId,@NotNull Long providerId,Long vehicleId,@NotBlank String pickupLocation,
    @NotBlank String deliveryLocation,LocalDate bookingDate,@PositiveOrZero BigDecimal agreedCost){}
- public record TransportBookingResponse(Long id,Long dealId,Long providerId,String providerName,Long vehicleId,String pickupLocation,String deliveryLocation,LocalDate bookingDate,BigDecimal agreedCost,BookingStatus status){
-   public static TransportBookingResponse from(TransportBooking b){return new TransportBookingResponse(b.getId(),b.getDeal()==null?null:b.getDeal().getId(),b.getProvider().getId(),b.getProvider().getName(),b.getVehicle()==null?null:b.getVehicle().getId(),b.getPickupLocation(),b.getDeliveryLocation(),b.getBookingDate(),b.getAgreedCost(),b.getStatus());}}
+ public record TransportBookingResponse(Long id,Long dealId,Long bookedById,String bookedByName,Long providerId,String providerName,Long vehicleId,String pickupLocation,String deliveryLocation,LocalDate bookingDate,BigDecimal agreedCost,BookingStatus status){
+   public static TransportBookingResponse from(TransportBooking b){return new TransportBookingResponse(b.getId(),b.getDeal()==null?null:b.getDeal().getId(),b.getBookedBy().getId(),b.getBookedBy().getName(),b.getProvider().getId(),b.getProvider().getName(),b.getVehicle()==null?null:b.getVehicle().getId(),b.getPickupLocation(),b.getDeliveryLocation(),b.getBookingDate(),b.getAgreedCost(),b.getStatus());}}
  public record VoiceParseRequest(@NotBlank String transcript){}
  public record VoiceParseResponse(String transcript,String cropName,ExpenseCategory category,BigDecimal amount,LocalDate date,boolean requiresConfirmation,String note){}
  public record CropRequest(@NotBlank String name,String category){}

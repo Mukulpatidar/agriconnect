@@ -54,4 +54,31 @@ public class TransportService {
   User me=current.require();
   return bookings.findByBookedByIdOrProviderId(me.getId(),me.getId())
    .stream().map(TransportBookingResponse::from).toList();}
+ @Transactional public TransportBookingResponse updateBookingStatus(Long bookingId,BookingStatus next){
+  User me=current.require();
+  TransportBooking b=bookings.findById(bookingId)
+   .orElseThrow(()->ApiException.notFound("Booking not found. / बुकिंग नहीं मिली।"));
+  boolean isProvider=b.getProvider().getId().equals(me.getId());
+  boolean isRequester=b.getBookedBy().getId().equals(me.getId());
+  if(!isProvider&&!isRequester)
+   throw ApiException.forbidden("You can only update your own transport bookings. / आप केवल अपनी परिवहन बुकिंग अपडेट कर सकते हैं।");
+  BookingStatus curr=b.getStatus();
+  if(next==BookingStatus.CONFIRMED){
+   if(!isProvider)
+    throw ApiException.forbidden("Only the transport provider can accept a booking. / केवल परिवहन प्रदाता बुकिंग स्वीकार कर सकता है।");
+   if(curr!=BookingStatus.REQUESTED)
+    throw ApiException.badRequest("Only REQUESTED bookings can be accepted. / केवल लंबित (REQUESTED) बुकिंग स्वीकार की जा सकती है।");
+  } else if(next==BookingStatus.CANCELLED){
+   if(curr!=BookingStatus.REQUESTED)
+    throw ApiException.badRequest("Only REQUESTED bookings can be rejected or cancelled. / केवल लंबित बुकिंग अस्वीकार या रद्द की जा सकती है।");
+  } else if(next==BookingStatus.COMPLETED){
+   if(!isProvider)
+    throw ApiException.forbidden("Only the transport provider can mark a booking completed. / केवल परिवहन प्रदाता बुकिंग पूर्ण चिह्नित कर सकता है।");
+   if(curr!=BookingStatus.CONFIRMED)
+    throw ApiException.badRequest("Only CONFIRMED bookings can be completed. / केवल स्वीकृत बुकिंग पूर्ण की जा सकती है।");
+  } else {
+   throw ApiException.badRequest("Invalid booking status transition. / अमान्य बुकिंग स्थिति परिवर्तन।");
+  }
+  b.setStatus(next);
+  return TransportBookingResponse.from(bookings.save(b));}
 }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { MapPin, Search, Truck } from 'lucide-react'
 import ContactActions from '../marketplace/ContactActions.jsx'
 import client from '../api/client.js'
-import { EmptyState, SkeletonGrid, notifyToast } from '../ui/DesignSystem.jsx'
+import { EmptyState, SkeletonGrid, StatusBadge, notifyToast } from '../ui/DesignSystem.jsx'
 import { validateVehicle } from './vehicleValidation.js'
 
 const COPY = {
@@ -35,7 +35,19 @@ const COPY = {
     rateLabel: 'Indicative rate',
     emptyTitle: 'No vehicles found',
     emptyDescription: 'Try changing the filters or check back later.',
-    loading: 'Loading transport vehicles…'
+    loading: 'Loading transport vehicles…',
+    myBookings: 'My bookings',
+    noBookings: 'No transport bookings yet.',
+    pickup: 'Pickup',
+    delivery: 'Delivery',
+    date: 'Date',
+    agreedCost: 'Agreed cost',
+    accept: 'Accept',
+    reject: 'Reject',
+    cancelBooking: 'Cancel',
+    updating: 'Updating…',
+    bookingUpdated: 'Booking status updated.',
+    bookingError: 'Could not update booking status.'
   },
   hi: {
     title: 'परिवहन निर्देशिका',
@@ -66,7 +78,19 @@ const COPY = {
     rateLabel: 'अनुमानित दर',
     emptyTitle: 'कोई वाहन नहीं मिला',
     emptyDescription: 'फ़िल्टर बदलें या बाद में फिर देखें।',
-    loading: 'परिवहन वाहन लोड हो रहे हैं…'
+    loading: 'परिवहन वाहन लोड हो रहे हैं…',
+    myBookings: 'मेरी बुकिंग',
+    noBookings: 'अभी कोई परिवहन बुकिंग नहीं है।',
+    pickup: 'पिकअप',
+    delivery: 'डिलीवरी',
+    date: 'तारीख',
+    agreedCost: 'तय किराया',
+    accept: 'स्वीकार करें',
+    reject: 'अस्वीकार करें',
+    cancelBooking: 'रद्द करें',
+    updating: 'अपडेट हो रहा है…',
+    bookingUpdated: 'बुकिंग की स्थिति अपडेट हो गई।',
+    bookingError: 'बुकिंग की स्थिति अपडेट नहीं हो सकी।'
   }
 }
 
@@ -115,6 +139,33 @@ export default function TransportPage({ lang, user }) {
   const [saving, setSaving] = useState(false)
   const [vehicleTypeFilter, setVehicleTypeFilter] = useState('')
   const [areaFilter, setAreaFilter] = useState('')
+  const [bookings, setBookings] = useState([])
+  const [bookingBusyId, setBookingBusyId] = useState(null)
+
+  useEffect(() => {
+    let active = true
+    client.get('/api/transport/bookings/mine')
+      .then(result => {
+        if (active) setBookings(Array.isArray(result) ? result : [])
+      })
+      .catch(() => {
+        if (active) setBookings([])
+      })
+    return () => { active = false }
+  }, [reload])
+
+  async function updateBookingStatus(bookingId, status) {
+    setBookingBusyId(bookingId)
+    try {
+      const updated = await client.patch(`/api/transport/bookings/${bookingId}/status?status=${status}`)
+      setBookings(current => current.map(b => b.id === bookingId ? updated : b))
+      notifyToast('success', c.bookingUpdated)
+    } catch (error) {
+      notifyToast('error', error.message || c.bookingError)
+    } finally {
+      setBookingBusyId(null)
+    }
+  }
 
   useEffect(() => {
     let active = true
@@ -281,6 +332,54 @@ export default function TransportPage({ lang, user }) {
         ) : !loadError ? (
           <EmptyState title={c.emptyTitle} description={c.emptyDescription} icon={Truck} />
         ) : null}
+      </section>
+
+      <section className="page-stack" aria-labelledby="transport-bookings-title">
+        <div className="market-toolbar">
+          <h2 id="transport-bookings-title">{c.myBookings}</h2>
+          <span>{bookings.length}</span>
+        </div>
+        {bookings.length === 0 ? (
+          <EmptyState title={c.noBookings} icon={Truck} />
+        ) : (
+          <div className="grid">
+            {bookings.map(booking => {
+              const canActAsProvider = booking.providerId === user.id && booking.status === 'REQUESTED'
+              const canCancelAsRequester = booking.bookedById === user.id && booking.status === 'REQUESTED'
+              return (
+                <article className="card transport-vehicle-card" key={booking.id}>
+                  <div className="marketplace-card-heading">
+                    <h3>{booking.pickupLocation} → {booking.deliveryLocation}</h3>
+                    <StatusBadge value={booking.status} lang={lang} />
+                  </div>
+                  <p><strong>{c.pickup}:</strong> {booking.pickupLocation} · <strong>{c.delivery}:</strong> {booking.deliveryLocation}</p>
+                  {booking.bookingDate && <p><strong>{c.date}:</strong> {booking.bookingDate}</p>}
+                  {formatRate(booking.agreedCost) && <p><strong>{c.agreedCost}:</strong> {formatRate(booking.agreedCost)}</p>}
+                  <div className="market-actions">
+                    {canActAsProvider && (
+                      <>
+                        <button type="button" className="button-primary" disabled={bookingBusyId === booking.id}
+                          onClick={() => updateBookingStatus(booking.id, 'CONFIRMED')}>
+                          {bookingBusyId === booking.id ? c.updating : c.accept}
+                        </button>
+                        <button type="button" className="secondary-button" disabled={bookingBusyId === booking.id}
+                          onClick={() => updateBookingStatus(booking.id, 'CANCELLED')}>
+                          {bookingBusyId === booking.id ? c.updating : c.reject}
+                        </button>
+                      </>
+                    )}
+                    {!canActAsProvider && canCancelAsRequester && (
+                      <button type="button" className="secondary-button" disabled={bookingBusyId === booking.id}
+                        onClick={() => updateBookingStatus(booking.id, 'CANCELLED')}>
+                        {bookingBusyId === booking.id ? c.updating : c.cancelBooking}
+                      </button>
+                    )}
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        )}
       </section>
     </section>
   )
