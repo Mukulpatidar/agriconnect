@@ -196,7 +196,7 @@ Full examples in [`api.http`](api.http).
 | Listings | `GET/POST /api/listings`, `GET/PUT/DELETE /api/listings/{id}`, `GET/POST /api/listings/{id}/photos`, `POST /api/listings/{id}/photos/upload`, `DELETE /api/listings/{id}/photos/{photoId}` |
 | Requirements | `GET/POST /api/requirements`, `GET/PUT/DELETE /api/requirements/{id}`, `GET/POST /api/requirements/{id}/photos`, `POST /api/requirements/{id}/photos/upload`, `DELETE /api/requirements/{id}/photos/{photoId}` |
 | Matching | `GET /api/matches?listingId=` or `?requirementId=` |
-| Mandi prices | `GET /api/mandi-prices?crop=&district=` |
+| Mandi prices | `GET /api/mandi-prices?crop=&state=&district=&mandi=`, `POST /api/admin/mandi-prices/refresh` (admin only) |
 | Contact | `GET /api/users/{id}/contact` (respects contact visibility) |
 | Offers | `POST /api/offers` (listing or requirement target), `GET /api/offers/mine` (participants only), `POST /api/offers/{id}/counter|accept|reject` |
 | Deals | `POST /api/deals`, `POST /api/deals/from-offer/{offerId}`, `GET /api/deals/mine`, `GET /api/deals/{id}`, `POST /api/deals/{id}/confirm`, `PATCH /api/deals/{id}/status`, `POST/GET /api/deals/{id}/payments` |
@@ -221,14 +221,21 @@ Full examples in [`api.http`](api.http).
      - `SMS_TEMPLATE_ID` (DLT OTP template ID; required for MSG91)
   4. Wire the live HTTP dispatch call inside `SmsOtpProvider.sendOtp(...)` and verify on a test number.
 
-## Mandi price data: sample today, Agmarknet later
+## Mandi price data: live Agmarknet (data.gov.in) + sample fallback
 
-`MandiPriceProvider` is an adapter interface. `SampleMandiPriceProvider` reads seeded rows whose
-`source` is `"SAMPLE DATA (demo) - not live Agmarknet price"`. To go live, implement
-`AgmarknetMandiPriceProvider` calling the data.gov.in AGMARKNET dataset
-("Current daily price of various commodities", API key via `DATA_GOV_IN_API_KEY` env var),
-map market/district/state/commodity/arrival-date/min/max/modal price into `MandiPrice`, and keep
-source + date on every row. Stale or missing data must never be presented as current.
+`AgmarknetMandiPriceProvider` (primary implementation of `MandiPriceProvider`) fetches **daily**
+mandi prices from the data.gov.in Agmarknet dataset (`resource/9ef84268-d588-465a-a308-a864a43d0070`,
+**"Current daily price of various commodities"**). Prices are **daily updates — not real-time**.
+
+- **How to get a free API key:**
+  1. Sign up at https://data.gov.in/ and open your profile / API key section.
+  2. Request/generate your free API key for the Open Government Data API.
+  3. Add `DATA_GOV_IN_API_KEY=<your-key>` to your local `.env` (never commit `.env`).
+  4. Optionally set `AGMARKNET_DEFAULT_STATE` (e.g. `Madhya Pradesh`), `AGMARKNET_PAGE_SIZE`, and `AGMARKNET_MAX_PAGES`.
+- **Refresh schedule:** runs once daily at `07:30 IST` (`AGMARKNET_REFRESH_CRON`), or manually by an admin via `POST /api/admin/mandi-prices/refresh` (button available on `/admin`).
+- **Upsert & safety:** records are upserted by `(mandi_name, crop_name, variety, price_date)` with `source="Agmarknet (data.gov.in)"`, keeping original `commodity_name` alongside the mapped crop catalog name. On API failure, previously saved data is kept intact and errors are logged without the API key.
+- **No-key fallback:** if `DATA_GOV_IN_API_KEY` is absent (or before the first live fetch), the app falls back to clearly labelled **`SAMPLE`** rows and never mixes sample rows with real rows.
+- **Stale flag:** rows whose `priceDate` is earlier than today (IST) are flagged `stale=true` and display *"Data may be delayed / पुराना डेटा हो सकता है"*.
 
 ## Blueprint feature-coverage checklist
 
@@ -244,7 +251,7 @@ Status labels follow the PDF exactly.
 | 3.1 | Farmer crop listings + photos + status | Agreed | ✅ Built (real JPG/PNG/WebP multipart upload up to 5 MB, max 5 photos, local disk via `FileStorageService` + legacy URL records supported) |
 | 3.2 | Buyer purchase requirements + sample photos | Agreed | ✅ Built |
 | 3.3 | Smart matching with reasons | Agreed | ✅ Built (rule-based) |
-| 3.4 | Mandi price comparison with date/source | Agreed | ✅ Built with sample data + Agmarknet adapter boundary |
+| 3.4 | Mandi price comparison with date/source | Agreed | ✅ Built (live Agmarknet/data.gov.in integration + daily refresh + admin trigger + stale flag + labelled SAMPLE fallback + offer comparison) |
 | 3.5 | Direct phone/WhatsApp contact + visibility | Agreed | ✅ Built |
 | 3.6 | Private price negotiation | Optional | ✅ Built (offer/counter/accept/reject, never public) |
 | 4.1 | Deal record on confirmation | Core | ✅ Built |

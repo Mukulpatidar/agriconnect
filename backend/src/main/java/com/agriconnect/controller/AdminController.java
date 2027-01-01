@@ -2,14 +2,15 @@ package com.agriconnect.controller;
 import com.agriconnect.dto.Dtos.*;
 import com.agriconnect.entity.*;
 import com.agriconnect.service.AdminService;
+import com.agriconnect.service.MandiPriceProvider;
 import jakarta.validation.Valid;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import java.util.*;
 @RestController @RequestMapping("/api")
 public class AdminController {
- private final AdminService admin;
- public AdminController(AdminService a){admin=a;}
+ private final AdminService admin; private final MandiPriceProvider mandi;
+ public AdminController(AdminService a,MandiPriceProvider mandi){admin=a;this.mandi=mandi;}
  @GetMapping("/admin/stats") Map<String,Long> stats(){return admin.stats();}
  @GetMapping("/admin/users") List<UserResponse> users(){return admin.allUsers();}
  @PatchMapping("/admin/users/{id}/verification") UserResponse verification(@PathVariable Long id,@RequestParam VerificationStatus status){
@@ -24,4 +25,8 @@ public class AdminController {
   return ResponseEntity.status(HttpStatus.CREATED).body(admin.addCrop(r));}
  @PostMapping("/reports") ResponseEntity<ReportResponse> report(@Valid @RequestBody ReportRequest r){
   return ResponseEntity.status(HttpStatus.CREATED).body(admin.createReport(r));}
+ @PostMapping("/admin/mandi-prices/refresh") MandiRefreshResponse refreshMandiPrices(
+   @RequestParam(required=false) String state,@RequestParam(required=false) String district,
+   @RequestParam(required=false) String commodity){
+  return mandi.refresh(state,district,commodity);}
 }

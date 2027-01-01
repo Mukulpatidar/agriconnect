@@ -72,7 +72,7 @@ public class DataSeeder implements CommandLineRunner {
   MandiPrice m=new MandiPrice();m.setCropName(crop);m.setMandiName(mandiName);m.setDistrict(district);
   m.setState(state);m.setPriceDate(LocalDate.now());m.setMinPricePerQuintal(new BigDecimal(min));
   m.setMaxPricePerQuintal(new BigDecimal(max));m.setModalPricePerQuintal(new BigDecimal(modal));
-  m.setSource("SAMPLE DATA (demo) - not live Agmarknet price");mandi.save(m);}
+  m.setSource("SAMPLE DATA (demo) - not live Agmarknet price");m.setSample(true);mandi.save(m);}
  private void expense(CropSeason s,ExpenseCategory cat,String amount,String note){
   Expense e=new Expense();e.setCropSeason(s);e.setCategory(cat);
   e.setAmount(new BigDecimal(amount));e.setExpenseDate(LocalDate.now().minusDays(30));e.setNote(note);

@@ -68,7 +68,8 @@ public class MarketplaceController {
   if(requirementId!=null) return market.matchesForRequirement(requirementId);
   throw com.agriconnect.exception.ApiException.badRequest("Pass listingId or requirementId");}
  @GetMapping("/mandi-prices") List<MandiPriceResponse> mandiPrices(
-   @RequestParam(required=false) String crop,@RequestParam(required=false) String district){
-  return mandi.prices(crop,district);}
+   @RequestParam(required=false) String crop,@RequestParam(required=false) String state,
+   @RequestParam(required=false) String district,@RequestParam(required=false) String mandi){
+  return this.mandi.prices(crop,state,district,mandi);}
  @GetMapping("/users/{id}/contact") ContactResponse contact(@PathVariable Long id){return market.contact(id);}
 }

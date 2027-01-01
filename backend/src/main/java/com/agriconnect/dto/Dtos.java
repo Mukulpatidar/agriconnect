@@ -3,6 +3,8 @@ import com.agriconnect.entity.*;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 public final class Dtos {
@@ -50,9 +52,19 @@ public final class Dtos {
    LocalDate requiredBy,RequirementStatus status,List<PhotoResponse> photos){
    public static RequirementResponse from(BuyerRequirement r){return from(r,List.of());}
    public static RequirementResponse from(BuyerRequirement r,List<PhotoResponse> photos){return new RequirementResponse(r.getId(),r.getBuyer().getId(),r.getBuyer().getName(),r.getCropName(),r.getRequiredQuantityQuintals(),r.getTargetPricePerQuintal(),r.getQualityNotes(),r.getMaxMoisturePercent(),r.getDeliveryDistrict(),r.getRequiredBy(),r.getStatus(),photos==null?List.of():photos);}}
- public record MandiPriceResponse(Long id,String cropName,String mandiName,String district,String state,LocalDate priceDate,
-   BigDecimal minPricePerQuintal,BigDecimal maxPricePerQuintal,BigDecimal modalPricePerQuintal,String source){
-   public static MandiPriceResponse from(MandiPrice m){return new MandiPriceResponse(m.getId(),m.getCropName(),m.getMandiName(),m.getDistrict(),m.getState(),m.getPriceDate(),m.getMinPricePerQuintal(),m.getMaxPricePerQuintal(),m.getModalPricePerQuintal(),m.getSource());}}
+ public record MandiPriceResponse(Long id,String cropName,String commodityName,String variety,String grade,
+   String mandiName,String district,String state,LocalDate priceDate,
+   BigDecimal minPricePerQuintal,BigDecimal maxPricePerQuintal,BigDecimal modalPricePerQuintal,
+   String source,boolean sample,boolean stale,LocalDateTime fetchedAt){
+   public static MandiPriceResponse from(MandiPrice m){
+     boolean isSample = m.isSample() || (m.getSource()!=null && m.getSource().toUpperCase().startsWith("SAMPLE"));
+     boolean isStale = m.getPriceDate()!=null && m.getPriceDate().isBefore(LocalDate.now(ZoneId.of("Asia/Kolkata")));
+     return new MandiPriceResponse(m.getId(),m.getCropName(),m.getCommodityName(),m.getVariety(),m.getGrade(),
+       m.getMandiName(),m.getDistrict(),m.getState(),m.getPriceDate(),
+       m.getMinPricePerQuintal(),m.getMaxPricePerQuintal(),m.getModalPricePerQuintal(),
+       m.getSource(),isSample,isStale,m.getFetchedAt());}}
+ public record MandiRefreshResponse(int fetchedCount,int upsertedCount,LocalDate latestPriceDate,
+   String source,boolean usedFallback,boolean success,String message){}
  public record MatchResponse(Long listingId,Long requirementId,String cropName,int score,List<String> reasons){}
  public record DealRequest(@NotNull Long farmerId,@NotNull Long buyerId,@NotBlank @Size(max=120) String cropName,
    @NotNull @Positive BigDecimal quantityQuintals,@NotNull @Positive BigDecimal agreedPricePerQuintal,

@@ -879,3 +879,92 @@ a.metric-card:hover { color: var(--ink); border-color: #a9c2a4; transform: trans
   background: #fef3c7;
   color: #92400e;
 }
+
+/* Mandi prices page (Step 12) */
+.mandi-intro {
+  margin: 0.25rem 0 0;
+  color: var(--text-muted, #556859);
+  font-size: 0.92rem;
+}
+.mandi-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.7rem 0.95rem;
+  border-radius: 0.65rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+.mandi-banner-sample {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+}
+.mandi-banner-stale {
+  background: #ffedd5;
+  color: #9a3412;
+  border: 1px solid #fdba74;
+}
+.mandi-badges {
+  display: inline-flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+.mandi-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  text-transform: uppercase;
+}
+.mandi-badge-sample { background: #fef3c7; color: #92400e; }
+.mandi-badge-live { background: #e3f4e8; color: #1c5e2c; }
+.mandi-badge-stale { background: #ffedd5; color: #9a3412; }
+.mandi-price-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.45rem;
+  margin: 0.65rem 0;
+}
+.mandi-price-grid > div {
+  background: var(--surface-muted, #f4f7f2);
+  border-radius: 0.5rem;
+  padding: 0.45rem 0.5rem;
+  text-align: center;
+}
+.mandi-price-grid span {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-muted, #556859);
+}
+.mandi-price-grid strong {
+  font-size: 0.95rem;
+}
+.mandi-modal-box {
+  background: #e3f4e8 !important;
+  color: #154922;
+}
+.mandi-meta-line,
+.mandi-source-line {
+  margin: 0.25rem 0 0;
+  font-size: 0.82rem;
+  color: var(--text-muted, #556859);
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+.mandi-compare-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  font-size: 1.05rem;
+}
+.diff-pos { color: #1c5e2c; font-weight: 600; }
+.diff-neg { color: #b91c1c; font-weight: 600; }
+.mandi-admin-action button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}

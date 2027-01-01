@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { BadgeIndianRupee, ClipboardList, Home, LayoutDashboard, LogOut, Menu, MessageSquareText, PackageSearch, Sprout, Truck, UserRound, X } from 'lucide-react'
+import { BadgeIndianRupee, ClipboardList, Home, LayoutDashboard, LogOut, Menu, MessageSquareText, PackageSearch, Sprout, TrendingUp, Truck, UserRound, X } from 'lucide-react'
 import { Link, NavLink } from 'react-router-dom'
 import { BrandMark, InitialAvatar } from '../ui/DesignSystem.jsx'
 
 const LABELS = {
   en: {
-    home: 'Home', marketplace: 'Marketplace', matches: 'Matches', offers: 'Offers',
+    home: 'Home', marketplace: 'Marketplace', mandi: 'Mandi prices', matches: 'Matches', offers: 'Offers',
     deals: 'Deals', farm: 'Farm records', transport: 'Transport', admin: 'Admin',
     profile: 'Profile', logout: 'Sign out', language: 'हिंदी', account: 'Account menu',
     openMenu: 'Open navigation', closeMenu: 'Close navigation',
@@ -13,7 +13,7 @@ const LABELS = {
     FARMER: 'Farmer', BUYER: 'Buyer', TRANSPORT_PROVIDER: 'Transport provider', ADMIN: 'Administrator'
   },
   hi: {
-    home: 'होम', marketplace: 'मार्केटप्लेस', matches: 'मिलान', offers: 'प्रस्ताव',
+    home: 'होम', marketplace: 'मार्केटप्लेस', mandi: 'मंडी भाव', matches: 'मिलान', offers: 'प्रस्ताव',
     deals: 'सौदे', farm: 'खेत का हिसाब', transport: 'परिवहन', admin: 'व्यवस्थापक',
     profile: 'प्रोफ़ाइल', logout: 'लॉग आउट', language: 'English', account: 'खाता मेनू',
     openMenu: 'नेविगेशन खोलें', closeMenu: 'नेविगेशन बंद करें',
@@ -23,10 +23,10 @@ const LABELS = {
 }
 
 const DESKTOP_ITEMS = {
-  FARMER: ['home', 'marketplace', 'matches', 'offers', 'deals', 'farm', 'transport'],
-  BUYER: ['home', 'marketplace', 'matches', 'offers', 'deals', 'transport'],
+  FARMER: ['home', 'marketplace', 'mandi', 'matches', 'offers', 'deals', 'farm', 'transport'],
+  BUYER: ['home', 'marketplace', 'mandi', 'matches', 'offers', 'deals', 'transport'],
   TRANSPORT_PROVIDER: ['transport', 'deals'],
-  ADMIN: ['admin']
+  ADMIN: ['admin', 'mandi']
 }
 
 const MOBILE_ITEMS = {
@@ -39,6 +39,7 @@ const MOBILE_ITEMS = {
 const PATHS = {
   home: '/dashboard',
   marketplace: '/marketplace/listings',
+  mandi: '/mandi',
   matches: '/matches',
   offers: '/offers',
   deals: '/deals',
@@ -51,6 +52,7 @@ const PATHS = {
 const ICONS = {
   home: Home,
   marketplace: PackageSearch,
+  mandi: TrendingUp,
   matches: BadgeIndianRupee,
   offers: MessageSquareText,
   deals: ClipboardList,

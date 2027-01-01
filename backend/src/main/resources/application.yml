@@ -40,6 +40,15 @@ app:
       api-key: ${SMS_API_KEY:}
       sender-id: ${SMS_SENDER_ID:}
       template-id: ${SMS_TEMPLATE_ID:}
+  mandi:
+    api-key: ${DATA_GOV_IN_API_KEY:}
+    base-url: ${DATA_GOV_IN_BASE_URL:https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070}
+    page-size: ${AGMARKNET_PAGE_SIZE:100}
+    max-pages: ${AGMARKNET_MAX_PAGES:5}
+    timeout-seconds: ${AGMARKNET_TIMEOUT_SECONDS:15}
+    max-retries: ${AGMARKNET_MAX_RETRIES:2}
+    default-state: ${AGMARKNET_DEFAULT_STATE:}
+    refresh-cron: ${AGMARKNET_REFRESH_CRON:0 30 7 * * *}
 management:
   endpoints:
     web:

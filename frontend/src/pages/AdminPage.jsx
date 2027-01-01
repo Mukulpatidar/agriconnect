@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Search, ShieldCheck, UsersRound } from 'lucide-react'
+import { RefreshCw, Search, ShieldCheck, UsersRound } from 'lucide-react'
 import client from '../api/client.js'
-import { EmptyState, InitialAvatar, SkeletonGrid, StatusBadge } from '../ui/DesignSystem.jsx'
+import { EmptyState, InitialAvatar, notifyToast, SkeletonGrid, StatusBadge } from '../ui/DesignSystem.jsx'
 
 const COPY = {
   en: {
@@ -12,6 +12,7 @@ const COPY = {
     name: 'Name', account: 'Account', role: 'Role', district: 'District',
     verification: 'Verification', phone: 'Phone status', phoneVerified: 'Phone verified',
     phoneUnverified: 'Phone not verified', noUsers: 'No registered users yet.',
+    refreshMandi: 'Refresh mandi prices', refreshingMandi: 'Refreshing…',
     FARMER: 'Farmer', BUYER: 'Buyer', TRANSPORT_PROVIDER: 'Transport provider', ADMIN: 'Administrator'
   },
   hi: {
@@ -22,6 +23,7 @@ const COPY = {
     name: 'नाम', account: 'खाता', role: 'भूमिका', district: 'जिला',
     verification: 'सत्यापन', phone: 'फोन स्थिति', phoneVerified: 'फोन सत्यापित',
     phoneUnverified: 'फोन सत्यापित नहीं', noUsers: 'अभी कोई पंजीकृत उपयोगकर्ता नहीं है।',
+    refreshMandi: 'मंडी भाव रिफ्रेश करें', refreshingMandi: 'रिफ्रेश हो रहा है…',
     FARMER: 'किसान', BUYER: 'खरीदार', TRANSPORT_PROVIDER: 'परिवहन प्रदाता', ADMIN: 'व्यवस्थापक'
   }
 }
@@ -34,6 +36,23 @@ export default function AdminPage({ lang }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [refresh, setRefresh] = useState(0)
+  const [mandiRefreshing, setMandiRefreshing] = useState(false)
+  const [mandiMessage, setMandiMessage] = useState('')
+
+  async function refreshMandiPrices() {
+    setMandiRefreshing(true)
+    setMandiMessage('')
+    try {
+      const res = await client.post('/api/admin/mandi-prices/refresh', {})
+      setMandiMessage(res.message || 'Refresh complete.')
+      notifyToast(res.success ? 'success' : 'error', res.message || 'Refresh complete.')
+    } catch (err) {
+      setMandiMessage(err.message || c.error)
+      notifyToast('error', err.message || c.error)
+    } finally {
+      setMandiRefreshing(false)
+    }
+  }
 
   useEffect(() => {
     let active = true
@@ -65,8 +84,13 @@ export default function AdminPage({ lang }) {
     <section className="admin-page page-stack">
       <div className="page-heading">
         <div><p className="eyebrow">{c.title}</p><h1>{c.intro}</h1></div>
-        <span className="page-heading-icon"><ShieldCheck aria-hidden="true" size={27} /></span>
+        <div className="mandi-admin-action">
+          <button type="button" className="button-outline" disabled={mandiRefreshing} onClick={refreshMandiPrices}>
+            <RefreshCw size={16} aria-hidden="true" /> {mandiRefreshing ? c.refreshingMandi : c.refreshMandi}
+          </button>
+        </div>
       </div>
+      {mandiMessage && <p className="notice" role="status">{mandiMessage}</p>}
       {error && <div className="inline-alert" role="alert">{error} <button type="button" onClick={() => setRefresh(value => value + 1)}>{c.retry}</button></div>}
       {loading ? <SkeletonGrid count={4} /> : (
         <div className="metric-grid admin-metrics">

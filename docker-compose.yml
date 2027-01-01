@@ -33,6 +33,10 @@ services:
       SMS_API_KEY: ${SMS_API_KEY:-}
       SMS_SENDER_ID: ${SMS_SENDER_ID:-}
       SMS_TEMPLATE_ID: ${SMS_TEMPLATE_ID:-}
+      DATA_GOV_IN_API_KEY: ${DATA_GOV_IN_API_KEY:-}
+      AGMARKNET_DEFAULT_STATE: ${AGMARKNET_DEFAULT_STATE:-}
+      AGMARKNET_PAGE_SIZE: ${AGMARKNET_PAGE_SIZE:-100}
+      AGMARKNET_MAX_PAGES: ${AGMARKNET_MAX_PAGES:-5}
     volumes:
       - uploads-data:/app/uploads
     ports: ["8080:8080"]

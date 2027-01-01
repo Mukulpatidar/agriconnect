@@ -13,6 +13,7 @@ import AdminPage from './pages/AdminPage.jsx'
 import AuthPage from './pages/AuthPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
 import LandingPage from './pages/LandingPage.jsx'
+import MandiPricesPage from './pages/MandiPricesPage.jsx'
 import MarketplaceDetailPage from './pages/MarketplaceDetailPage.jsx'
 import ProfilePage from './profile/ProfilePage.jsx'
 import TransportPage from './transport/TransportPage.jsx'
@@ -146,6 +147,7 @@ function WorkspaceRoutes() {
           <Route path="/marketplace" element={<Navigate to={HOME_PATH[user?.role] || '/marketplace/listings'} replace />} />
           <Route path="/marketplace/:kind" element={<RoleRoute user={user} roles={['FARMER', 'BUYER']}><MarketplaceRoute user={user} lang={lang} /></RoleRoute>} />
           <Route path="/marketplace/:kind/:id" element={<RoleRoute user={user} roles={['FARMER', 'BUYER']}><MarketplaceRecordRoute user={user} lang={lang} /></RoleRoute>} />
+          <Route path="/mandi" element={<RoleRoute user={user} roles={['FARMER', 'BUYER', 'ADMIN']}><MandiPricesPage user={user} lang={lang} /></RoleRoute>} />
           <Route path="/matches" element={<RoleRoute user={user} roles={['FARMER', 'BUYER']}><MatchingPage user={user} lang={lang} /></RoleRoute>} />
           <Route path="/offers" element={<RoleRoute user={user} roles={['FARMER', 'BUYER']}><OffersPage user={user} lang={lang} /></RoleRoute>} />
           <Route path="/deals" element={<RoleRoute user={user} roles={['FARMER', 'BUYER', 'TRANSPORT_PROVIDER']}><DealsPage user={user} lang={lang} onShowHistory={() => navigate('/history')} /></RoleRoute>} />
