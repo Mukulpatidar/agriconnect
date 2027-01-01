@@ -30,9 +30,11 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.*;
+import java.util.concurrent.*;
 
 /**
  * Live Agmarknet mandi price provider backed by data.gov.in resource 9ef84268-d588-465a-a308-a864a43d0070.
+ * Supports AGMARKNET_MARKETS (comma-separated district/market names). Empty value = all-India mode.
  * Security rule: NEVER log, print, or include DATA_GOV_IN_API_KEY (or the full URL containing it) in logs or responses.
  */
 @Service
@@ -54,6 +56,17 @@ public class AgmarknetMandiPriceProvider implements MandiPriceProvider {
             Map.entry("arhar (tur/red gram)(whole)", "Tur")
     );
 
+    // Known parent districts for small/sub-yard markets so searching them also resolves via district filter.
+    private static final Map<String, List<String>> MARKET_PARENT_DISTRICTS = Map.ofEntries(
+            Map.entry("pipliya mandi", List.of("Mandsaur")),
+            Map.entry("pipliya", List.of("Mandsaur")),
+            Map.entry("daloda", List.of("Mandsaur")),
+            Map.entry("jaora", List.of("Ratlam")),
+            Map.entry("azadpur", List.of("Delhi", "NCT of Delhi")),
+            Map.entry("vashi", List.of("Mumbai", "Thane", "Raigad")),
+            Map.entry("vashi apmc", List.of("Mumbai", "Thane", "Raigad"))
+    );
+
     private final MandiPriceRepository repo;
     private final CropRepository crops;
     private final SampleMandiPriceProvider sampleFallback;
@@ -66,6 +79,12 @@ public class AgmarknetMandiPriceProvider implements MandiPriceProvider {
     private final int timeoutSeconds;
     private final int maxRetries;
     private final String defaultState;
+    private final List<String> configuredMarkets;
+    private final ExecutorService requestExecutor = Executors.newCachedThreadPool(r -> {
+        Thread t = new Thread(r, "agmarknet-http");
+        t.setDaemon(true);
+        return t;
+    });
 
     @Autowired
     public AgmarknetMandiPriceProvider(
@@ -77,12 +96,16 @@ public class AgmarknetMandiPriceProvider implements MandiPriceProvider {
             @Value("${app.mandi.base-url:" + DEFAULT_RESOURCE_URL + "}") String baseUrl,
             @Value("${app.mandi.page-size:1000}") int pageSize,
             @Value("${app.mandi.max-pages:30}") int maxPages,
-            @Value("${app.mandi.timeout-seconds:15}") int timeoutSeconds,
-            @Value("${app.mandi.max-retries:2}") int maxRetries,
-            @Value("${app.mandi.default-state:}") String defaultState) {
+            @Value("${app.mandi.timeout-seconds:8}") int timeoutSeconds,
+            @Value("${app.mandi.max-retries:1}") int maxRetries,
+            @Value("${app.mandi.default-state:}") String defaultState,
+            @Value("${app.mandi.markets:}") String marketsCsv) {
         this(repo, crops, sampleFallback, objectMapper,
-                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(Math.max(3, timeoutSeconds))).build(),
-                apiKey, baseUrl, pageSize, maxPages, timeoutSeconds, maxRetries, defaultState);
+                HttpClient.newBuilder()
+                        .version(HttpClient.Version.HTTP_1_1)
+                        .connectTimeout(Duration.ofSeconds(Math.max(3, timeoutSeconds)))
+                        .build(),
+                apiKey, baseUrl, pageSize, maxPages, timeoutSeconds, maxRetries, defaultState, marketsCsv);
     }
 
     public AgmarknetMandiPriceProvider(
@@ -98,6 +121,24 @@ public class AgmarknetMandiPriceProvider implements MandiPriceProvider {
             int timeoutSeconds,
             int maxRetries,
             String defaultState) {
+        this(repo, crops, sampleFallback, objectMapper, httpClient,
+                apiKey, baseUrl, pageSize, maxPages, timeoutSeconds, maxRetries, defaultState, "");
+    }
+
+    public AgmarknetMandiPriceProvider(
+            MandiPriceRepository repo,
+            CropRepository crops,
+            SampleMandiPriceProvider sampleFallback,
+            ObjectMapper objectMapper,
+            HttpClient httpClient,
+            String apiKey,
+            String baseUrl,
+            int pageSize,
+            int maxPages,
+            int timeoutSeconds,
+            int maxRetries,
+            String defaultState,
+            String marketsCsv) {
         this.repo = repo;
         this.crops = crops;
         this.sampleFallback = sampleFallback;
@@ -110,10 +151,15 @@ public class AgmarknetMandiPriceProvider implements MandiPriceProvider {
         this.timeoutSeconds = Math.max(3, timeoutSeconds);
         this.maxRetries = Math.max(0, Math.min(maxRetries, 3));
         this.defaultState = safe(defaultState);
+        this.configuredMarkets = parseMarkets(marketsCsv);
     }
 
     public boolean isConfigured() {
         return !apiKey.isEmpty();
+    }
+
+    public List<String> getConfiguredMarkets() {
+        return configuredMarkets;
     }
 
     @Override
@@ -145,7 +191,7 @@ public class AgmarknetMandiPriceProvider implements MandiPriceProvider {
     @Override
     public MandiRefreshResponse refresh(String state, String district, String commodity) {
         if (!isConfigured()) {
-            return new MandiRefreshResponse(0, 0, 0, null, findLatestDate(true), sampleFallback.sourceLabel(),
+            return new MandiRefreshResponse(0, 0, 0, null, 0, findLatestDate(true), sampleFallback.sourceLabel(),
                     true, false,
                     "DATA_GOV_IN_API_KEY is not configured; keeping clearly labelled SAMPLE data.");
         }
@@ -154,6 +200,121 @@ public class AgmarknetMandiPriceProvider implements MandiPriceProvider {
         String effectiveDistrict = safe(district);
         String effectiveCommodity = safe(commodity);
 
+        // If explicit request filter is provided, or AGMARKNET_MARKETS is empty -> single paginated query (all-India if no filters)
+        if (!effectiveDistrict.isEmpty() || configuredMarkets.isEmpty()) {
+            return refreshSingleQuery(effectiveState, effectiveDistrict, "", effectiveCommodity);
+        }
+
+        // Configured nearby/selected markets mode
+        int totalFetched = 0;
+        int totalUpserted = 0;
+        int totalPages = 0;
+        List<String> failedMarkets = new ArrayList<>();
+        Set<String> queriedDistricts = new HashSet<>();
+
+        for (String target : configuredMarkets) {
+            String lower = target.toLowerCase(Locale.ROOT);
+            long marketStart = System.currentTimeMillis();
+            try {
+                int marketFetched = 0;
+                List<String> parents = MARKET_PARENT_DISTRICTS.getOrDefault(lower, List.of());
+                if (!parents.isEmpty()) {
+                    // Small/sub-yard market (e.g. Pipliya Mandi, Daloda, Jaora, Azadpur, Vashi):
+                    // fetch its parent district(s) directly (already includes this market if reported today).
+                    for (String parent : parents) {
+                        if (queriedDistricts.add("d:" + parent.toLowerCase(Locale.ROOT))) {
+                            PageResult pr = fetchAllPages(effectiveState, parent, "", effectiveCommodity);
+                            totalPages += pr.pagesFetched;
+                            totalFetched += pr.fetched;
+                            totalUpserted += pr.upserted;
+                            marketFetched += pr.fetched;
+                        } else {
+                            marketFetched += 1; // parent district already fetched
+                        }
+                    }
+                } else if (queriedDistricts.add("d:" + lower)) {
+                    // 1. Try filters[district]=target
+                    PageResult dr = fetchAllPages(effectiveState, target, "", effectiveCommodity);
+                    totalPages += dr.pagesFetched;
+                    totalFetched += dr.fetched;
+                    totalUpserted += dr.upserted;
+                    marketFetched += dr.fetched;
+                }
+
+                // 2. If district filter returned 0 rows and no parent district was queried, try filters[market]=target
+                if (marketFetched == 0 && parents.isEmpty()) {
+                    PageResult mr = fetchAllPages(effectiveState, "", target, effectiveCommodity);
+                    totalPages += mr.pagesFetched;
+                    totalFetched += mr.fetched;
+                    totalUpserted += mr.upserted;
+                    marketFetched += mr.fetched;
+                }
+                log.info("Agmarknet market '{}' done: fetched={} ({} ms)", target, marketFetched, System.currentTimeMillis() - marketStart);
+                sleepQuietly(100);
+            } catch (Exception e) {
+                failedMarkets.add(target);
+                log.warn("Agmarknet refresh failed for market/district '{}' ({}). Continuing remaining markets.",
+                        target, e.getMessage());
+            }
+        }
+
+        int deleted = 0;
+        boolean fullSuccess = failedMarkets.isEmpty();
+        if (fullSuccess && totalFetched > 0) {
+            deleted = cleanupOutOfScopeLiveRows();
+        }
+
+        LocalDate latest = findLatestDate(false);
+        boolean hasLive = repo.existsBySampleFalse();
+        String msg;
+        if (fullSuccess) {
+            msg = "Fetched " + totalFetched + " record(s) across " + totalPages + " page(s) for "
+                    + configuredMarkets.size() + " configured market(s); upserted " + totalUpserted
+                    + ", removed " + deleted + " out-of-scope live row(s).";
+            log.info("Agmarknet configured-markets refresh completed: markets={}, pages={}, fetched={}, upserted={}, deletedOutOfScope={}, latestDate={}",
+                    configuredMarkets.size(), totalPages, totalFetched, totalUpserted, deleted, latest);
+        } else {
+            msg = "Partial refresh: fetched " + totalFetched + " record(s) across " + totalPages
+                    + " page(s) (upserted " + totalUpserted + "). Failed markets (" + failedMarkets.size()
+                    + "): " + String.join(", ", failedMarkets) + ". Old data kept intact.";
+            log.warn("Agmarknet configured-markets refresh partial: failed={}, fetched={}, upserted={}",
+                    failedMarkets.size(), totalFetched, totalUpserted);
+        }
+
+        return new MandiRefreshResponse(totalFetched, totalUpserted, totalPages, null, deleted,
+                latest, hasLive ? AGMARKNET_SOURCE : sampleFallback.sourceLabel(),
+                !hasLive, fullSuccess, msg);
+    }
+
+    private MandiRefreshResponse refreshSingleQuery(String state, String district, String market, String commodity) {
+        try {
+            PageResult res = fetchAllPages(state, district, market, commodity);
+            LocalDate latest = findLatestDate(false);
+            log.info("Agmarknet refresh completed: pagesFetched={}, fetched={}, upserted={}, totalAvailable={}, latestPriceDate={}",
+                    res.pagesFetched, res.fetched, res.upserted, res.totalAvailable, latest);
+            return new MandiRefreshResponse(res.fetched, res.upserted, res.pagesFetched, res.totalAvailable, 0,
+                    latest, AGMARKNET_SOURCE, false, true,
+                    "Fetched " + res.fetched + " record(s) across " + res.pagesFetched + " page(s)"
+                            + (res.totalAvailable != null ? " of " + res.totalAvailable : "")
+                            + " and saved/updated " + res.upserted + " mandi price row(s).");
+        } catch (PartialFetchException e) {
+            log.warn("Agmarknet refresh interrupted after pagesFetched={}, fetched={}, upserted={}, totalAvailable={} ({}). Keeping already-saved data.",
+                    e.result.pagesFetched, e.result.fetched, e.result.upserted, e.result.totalAvailable, e.getMessage());
+            LocalDate latest = findLatestDate(false);
+            boolean hasLive = repo.existsBySampleFalse();
+            String prefix = e.result.fetched > 0
+                    ? "Partial refresh: fetched " + e.result.fetched + " record(s) across " + e.result.pagesFetched
+                      + " page(s) (upserted " + e.result.upserted + ") before error: "
+                    : "Agmarknet refresh failed: ";
+            return new MandiRefreshResponse(e.result.fetched, e.result.upserted, e.result.pagesFetched,
+                    e.result.totalAvailable, 0, latest,
+                    hasLive ? AGMARKNET_SOURCE : sampleFallback.sourceLabel(),
+                    !hasLive, false,
+                    prefix + e.getMessage() + ". Existing saved prices were kept intact.");
+        }
+    }
+
+    private PageResult fetchAllPages(String state, String district, String market, String commodity) {
         int fetched = 0;
         int upserted = 0;
         int pagesFetched = 0;
@@ -162,7 +323,7 @@ public class AgmarknetMandiPriceProvider implements MandiPriceProvider {
         try {
             for (int page = 0; page < maxPages; page++) {
                 int offset = page * pageSize;
-                String jsonBody = fetchPageWithRetry(effectiveState, effectiveDistrict, effectiveCommodity, pageSize, offset);
+                String jsonBody = fetchPageWithRetry(state, district, market, commodity, pageSize, offset);
                 JsonNode root = objectMapper.readTree(jsonBody);
                 if (totalAvailable == null && root.hasNonNull("total")) {
                     int parsedTotal = root.path("total").asInt(-1);
@@ -190,30 +351,43 @@ public class AgmarknetMandiPriceProvider implements MandiPriceProvider {
                 }
                 sleepQuietly(150);
             }
+            return new PageResult(fetched, upserted, pagesFetched, totalAvailable);
         } catch (Exception e) {
-            // Log safe message only — never log apiKey or full URL.
-            log.warn("Agmarknet refresh interrupted after pagesFetched={}, fetched={}, upserted={}, totalAvailable={} ({}). Keeping already-saved data.",
-                    pagesFetched, fetched, upserted, totalAvailable, e.getMessage());
-            LocalDate latest = findLatestDate(false);
-            boolean hasLive = repo.existsBySampleFalse();
-            String prefix = fetched > 0
-                    ? "Partial refresh: fetched " + fetched + " record(s) across " + pagesFetched
-                      + " page(s) (upserted " + upserted + ") before error: "
-                    : "Agmarknet refresh failed: ";
-            return new MandiRefreshResponse(fetched, upserted, pagesFetched, totalAvailable, latest,
-                    hasLive ? AGMARKNET_SOURCE : sampleFallback.sourceLabel(),
-                    !hasLive, false,
-                    prefix + e.getMessage() + ". Existing saved prices were kept intact.");
+            throw new PartialFetchException(e.getMessage(), new PageResult(fetched, upserted, pagesFetched, totalAvailable));
         }
+    }
 
-        LocalDate latest = findLatestDate(false);
-        log.info("Agmarknet refresh completed: pagesFetched={}, fetched={}, upserted={}, totalAvailable={}, latestPriceDate={}",
-                pagesFetched, fetched, upserted, totalAvailable, latest);
-        return new MandiRefreshResponse(fetched, upserted, pagesFetched, totalAvailable, latest, AGMARKNET_SOURCE,
-                false, true,
-                "Fetched " + fetched + " record(s) across " + pagesFetched + " page(s)"
-                        + (totalAvailable != null ? " of " + totalAvailable : "")
-                        + " and saved/updated " + upserted + " mandi price row(s).");
+    @Transactional
+    public int cleanupOutOfScopeLiveRows() {
+        if (configuredMarkets.isEmpty()) {
+            return 0;
+        }
+        List<MandiPrice> liveRows = repo.findBySampleFalse();
+        List<MandiPrice> toDelete = liveRows.stream()
+                .filter(row -> !matchesConfiguredMarket(row))
+                .toList();
+        if (!toDelete.isEmpty()) {
+            log.info("Cleaning up {} out-of-scope live mandi price row(s)...", toDelete.size());
+            repo.deleteAllInBatch(toDelete);
+        }
+        return toDelete.size();
+    }
+
+    boolean matchesConfiguredMarket(MandiPrice row) {
+        String district = safe(row.getDistrict()).toLowerCase(Locale.ROOT);
+        String mandi = safe(row.getMandiName()).toLowerCase(Locale.ROOT);
+        for (String target : configuredMarkets) {
+            String t = target.toLowerCase(Locale.ROOT);
+            if (district.equals(t) || district.contains(t) || mandi.contains(t)) {
+                return true;
+            }
+            // Strip suffixes like "mandi" or "apmc" for loose matching (e.g. "Pipliya Mandi" -> "pipliya")
+            String core = t.replace("mandi", "").replace("apmc", "").trim();
+            if (core.length() >= 4 && (district.contains(core) || mandi.contains(core))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Transactional
@@ -265,8 +439,8 @@ public class AgmarknetMandiPriceProvider implements MandiPriceProvider {
         return upserted;
     }
 
-    private String fetchPageWithRetry(String state, String district, String commodity, int limit, int offset) throws Exception {
-        String uriString = buildRequestUrl(state, district, commodity, limit, offset);
+    private String fetchPageWithRetry(String state, String district, String market, String commodity, int limit, int offset) throws Exception {
+        String uriString = buildRequestUrl(state, district, market, commodity, limit, offset);
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(uriString))
                 .timeout(Duration.ofSeconds(timeoutSeconds))
@@ -276,8 +450,11 @@ public class AgmarknetMandiPriceProvider implements MandiPriceProvider {
 
         Exception lastError = null;
         for (int attempt = 0; attempt <= maxRetries; attempt++) {
+            Future<HttpResponse<String>> future = null;
             try {
-                HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                future = requestExecutor.submit(() ->
+                        httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)));
+                HttpResponse<String> response = future.get(timeoutSeconds + 2L, TimeUnit.SECONDS);
                 int status = response.statusCode();
                 if (status >= 200 && status < 300) {
                     return response.body();
@@ -292,9 +469,13 @@ public class AgmarknetMandiPriceProvider implements MandiPriceProvider {
                 }
                 throw new IllegalStateException("HTTP " + status + " from data.gov.in");
             } catch (Exception e) {
+                if (future != null) {
+                    future.cancel(true);
+                }
                 lastError = e;
-                String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-                // Ensure the API key can never leak via an exception message.
+                String msg = e instanceof TimeoutException
+                        ? "Timed out after " + timeoutSeconds + "s"
+                        : (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
                 if (!apiKey.isEmpty()) {
                     msg = msg.replace(apiKey, "[REDACTED]");
                 }
@@ -308,7 +489,7 @@ public class AgmarknetMandiPriceProvider implements MandiPriceProvider {
         throw lastError != null ? lastError : new IllegalStateException("Unknown Agmarknet fetch error");
     }
 
-    private String buildRequestUrl(String state, String district, String commodity, int limit, int offset) {
+    private String buildRequestUrl(String state, String district, String market, String commodity, int limit, int offset) {
         StringBuilder sb = new StringBuilder(baseUrl);
         sb.append(baseUrl.contains("?") ? "&" : "?");
         sb.append("api-key=").append(enc(apiKey));
@@ -317,8 +498,22 @@ public class AgmarknetMandiPriceProvider implements MandiPriceProvider {
         sb.append("&offset=").append(offset);
         if (!state.isEmpty()) sb.append("&filters[state]=").append(enc(state));
         if (!district.isEmpty()) sb.append("&filters[district]=").append(enc(district));
+        if (!market.isEmpty()) sb.append("&filters[market]=").append(enc(market));
         if (!commodity.isEmpty()) sb.append("&filters[commodity]=").append(enc(commodity));
         return sb.toString();
+    }
+
+    private List<String> parseMarkets(String csv) {
+        if (csv == null || csv.isBlank()) return List.of();
+        List<String> list = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (String part : csv.split(",")) {
+            String trimmed = part.trim();
+            if (!trimmed.isEmpty() && seen.add(trimmed.toLowerCase(Locale.ROOT))) {
+                list.add(trimmed);
+            }
+        }
+        return list;
     }
 
     private Map<String, String> loadCropCatalogMap() {
@@ -357,23 +552,13 @@ public class AgmarknetMandiPriceProvider implements MandiPriceProvider {
 
     private LocalDate parseDate(String raw) {
         if (raw.isEmpty()) return null;
-        try {
-            return LocalDate.parse(raw, DMY);
-        } catch (DateTimeParseException ignored) {}
-        try {
-            return LocalDate.parse(raw);
-        } catch (DateTimeParseException ignored) {
-            return null;
-        }
+        try { return LocalDate.parse(raw, DMY); } catch (DateTimeParseException ignored) {}
+        try { return LocalDate.parse(raw); } catch (DateTimeParseException ignored) { return null; }
     }
 
     private BigDecimal parseDecimal(String raw) {
         if (raw.isEmpty()) return null;
-        try {
-            return new BigDecimal(raw.replace(",", "").trim());
-        } catch (NumberFormatException ignored) {
-            return null;
-        }
+        try { return new BigDecimal(raw.replace(",", "").trim()); } catch (NumberFormatException ignored) { return null; }
     }
 
     private String text(JsonNode node, String field) {
@@ -381,19 +566,15 @@ public class AgmarknetMandiPriceProvider implements MandiPriceProvider {
         return child.isMissingNode() || child.isNull() ? "" : child.asText("").trim();
     }
 
-    private String enc(String v) {
-        return URLEncoder.encode(v, StandardCharsets.UTF_8);
-    }
-
-    private String safe(String v) {
-        return v == null ? "" : v.trim();
-    }
-
+    private String enc(String v) { return URLEncoder.encode(v, StandardCharsets.UTF_8).replace("+", "%20"); }
+    private String safe(String v) { return v == null ? "" : v.trim(); }
     private void sleepQuietly(long ms) {
-        try {
-            Thread.sleep(ms);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
+        try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+    }
+
+    private record PageResult(int fetched, int upserted, int pagesFetched, Integer totalAvailable) {}
+    private static class PartialFetchException extends RuntimeException {
+        final PageResult result;
+        PartialFetchException(String message, PageResult result) { super(message); this.result = result; }
     }
 }

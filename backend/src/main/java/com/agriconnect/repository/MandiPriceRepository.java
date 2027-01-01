@@ -9,6 +9,7 @@ public interface MandiPriceRepository extends JpaRepository<MandiPrice,Long> {
  List<MandiPrice> findBySampleAndCropNameContainingIgnoreCaseAndStateContainingIgnoreCaseAndDistrictContainingIgnoreCaseAndMandiNameContainingIgnoreCaseOrderByPriceDateDescMandiNameAsc(
    boolean sample,String crop,String state,String district,String mandi);
  boolean existsBySampleFalse();
+ List<MandiPrice> findBySampleFalse();
  Optional<MandiPrice> findByMandiNameAndCropNameAndVarietyAndPriceDate(
    String mandiName,String cropName,String variety,LocalDate priceDate);
 }

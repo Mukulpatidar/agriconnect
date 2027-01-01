@@ -64,7 +64,7 @@ public final class Dtos {
        m.getMinPricePerQuintal(),m.getMaxPricePerQuintal(),m.getModalPricePerQuintal(),
        m.getSource(),isSample,isStale,m.getFetchedAt());}}
  public record MandiRefreshResponse(int fetchedCount,int upsertedCount,int pagesFetched,Integer totalAvailable,
-   LocalDate latestPriceDate,String source,boolean usedFallback,boolean success,String message){}
+   int deletedOutOfScopeCount,LocalDate latestPriceDate,String source,boolean usedFallback,boolean success,String message){}
  public record MatchResponse(Long listingId,Long requirementId,String cropName,int score,List<String> reasons){}
  public record DealRequest(@NotNull Long farmerId,@NotNull Long buyerId,@NotBlank @Size(max=120) String cropName,
    @NotNull @Positive BigDecimal quantityQuintals,@NotNull @Positive BigDecimal agreedPricePerQuintal,

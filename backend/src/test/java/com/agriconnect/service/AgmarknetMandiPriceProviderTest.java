@@ -63,6 +63,12 @@ class AgmarknetMandiPriceProviderTest {
                             .findFirst();
                 });
         when(repo.existsBySampleFalse()).thenAnswer(inv -> db.stream().anyMatch(m -> !m.isSample()));
+        when(repo.findBySampleFalse()).thenAnswer(inv -> db.stream().filter(m -> !m.isSample()).toList());
+        org.mockito.Mockito.doAnswer(inv -> {
+            Iterable<MandiPrice> toDelete = inv.getArgument(0);
+            for (MandiPrice m : toDelete) db.remove(m);
+            return null;
+        }).when(repo).deleteAllInBatch(any(Iterable.class));
         when(repo.findBySampleAndCropNameContainingIgnoreCaseAndStateContainingIgnoreCaseAndDistrictContainingIgnoreCaseAndMandiNameContainingIgnoreCaseOrderByPriceDateDescMandiNameAsc(
                 anyBoolean(), anyString(), anyString(), anyString(), anyString()))
                 .thenAnswer(inv -> {
@@ -335,5 +341,130 @@ class AgmarknetMandiPriceProviderTest {
         assertThat(res.upsertedCount()).isEqualTo(2);
         assertThat(res.message()).contains("Partial refresh").doesNotContain("SECRET_MID_KEY");
         assertThat(db).hasSize(2);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void configuredMarketsFetchAndCleanupOutOfScopeLiveRowsOnly() throws Exception {
+        String todayDmy = LocalDate.now(ZoneId.of("Asia/Kolkata")).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+
+        // Existing out-of-scope live row (should be deleted after successful refresh)
+        MandiPrice outside = new MandiPrice();
+        outside.setId(50L);
+        outside.setCropName("Banana");
+        outside.setMandiName("Kolkata APMC");
+        outside.setDistrict("Kolkata");
+        outside.setState("West Bengal");
+        outside.setPriceDate(LocalDate.now(ZoneId.of("Asia/Kolkata")));
+        outside.setModalPricePerQuintal(new BigDecimal("3000"));
+        outside.setSource(AgmarknetMandiPriceProvider.AGMARKNET_SOURCE);
+        outside.setSample(false);
+        db.add(outside);
+
+        // Existing sample row (MUST NEVER be deleted)
+        MandiPrice sample = new MandiPrice();
+        sample.setId(51L);
+        sample.setCropName("Wheat");
+        sample.setMandiName("Demo Mandi");
+        sample.setDistrict("Nowhere");
+        sample.setState("Demo");
+        sample.setPriceDate(LocalDate.now(ZoneId.of("Asia/Kolkata")));
+        sample.setModalPricePerQuintal(new BigDecimal("2400"));
+        sample.setSource(SampleMandiPriceProvider.SAMPLE_SOURCE);
+        sample.setSample(true);
+        db.add(sample);
+
+        String mandsaurBody = """
+                {
+                  "total": 1,
+                  "records": [
+                    {"state":"Madhya Pradesh","district":"Mandsaur","market":"Daloda APMC","commodity":"Soyabean","variety":"Yellow","grade":"FAQ","arrival_date":"%s","min_price":"7000","max_price":"7600","modal_price":"7400"}
+                  ]
+                }
+                """.formatted(todayDmy);
+        String indoreBody = """
+                {
+                  "total": 1,
+                  "records": [
+                    {"state":"Madhya Pradesh","district":"Indore","market":"Indore APMC","commodity":"Wheat","variety":"Lokwan","grade":"FAQ","arrival_date":"%s","min_price":"2300","max_price":"2500","modal_price":"2420"}
+                  ]
+                }
+                """.formatted(todayDmy);
+
+        when(httpClient.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenAnswer(inv -> {
+            HttpRequest req = inv.getArgument(0);
+            String uri = req.uri().toString();
+            HttpResponse<String> resp = mock(HttpResponse.class);
+            when(resp.statusCode()).thenReturn(200);
+            if (uri.contains("Mandsaur")) when(resp.body()).thenReturn(mandsaurBody);
+            else if (uri.contains("Indore")) when(resp.body()).thenReturn(indoreBody);
+            else when(resp.body()).thenReturn("{\"total\":0,\"records\":[]}");
+            return resp;
+        });
+
+        AgmarknetMandiPriceProvider provider = new AgmarknetMandiPriceProvider(
+                repo, crops, sampleFallback, mapper, httpClient,
+                "FAKE_KEY", "https://example.test/mandi", 100, 5, 5, 0, "", "Mandsaur,Indore");
+
+        MandiRefreshResponse res = provider.refresh(null, null, null);
+        assertThat(res.success()).isTrue();
+        assertThat(res.fetchedCount()).isEqualTo(2);
+        assertThat(res.deletedOutOfScopeCount()).isEqualTo(1);
+        assertThat(db.stream().anyMatch(m -> m.getDistrict().equals("Kolkata"))).isFalse();
+        assertThat(db.stream().anyMatch(MandiPrice::isSample)).isTrue();
+        assertThat(db.stream().filter(m -> !m.isSample()).count()).isEqualTo(2);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void oneMarketFailureKeepsOtherMarketsAndSkipsCleanup() throws Exception {
+        String todayDmy = LocalDate.now(ZoneId.of("Asia/Kolkata")).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+
+        MandiPrice oldLive = new MandiPrice();
+        oldLive.setId(60L);
+        oldLive.setCropName("Banana");
+        oldLive.setMandiName("Old APMC");
+        oldLive.setDistrict("Kolkata");
+        oldLive.setState("West Bengal");
+        oldLive.setPriceDate(LocalDate.now(ZoneId.of("Asia/Kolkata")).minusDays(1));
+        oldLive.setModalPricePerQuintal(new BigDecimal("2800"));
+        oldLive.setSource(AgmarknetMandiPriceProvider.AGMARKNET_SOURCE);
+        oldLive.setSample(false);
+        db.add(oldLive);
+
+        String mandsaurBody = """
+                {
+                  "total": 1,
+                  "records": [
+                    {"state":"Madhya Pradesh","district":"Mandsaur","market":"Sitamau APMC","commodity":"Soyabean","variety":"Yellow","grade":"FAQ","arrival_date":"%s","min_price":"7000","max_price":"7500","modal_price":"7290"}
+                  ]
+                }
+                """.formatted(todayDmy);
+
+        when(httpClient.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenAnswer(inv -> {
+            HttpRequest req = inv.getArgument(0);
+            String uri = req.uri().toString();
+            HttpResponse<String> resp = mock(HttpResponse.class);
+            if (uri.contains("Indore")) {
+                when(resp.statusCode()).thenReturn(503);
+                when(resp.body()).thenReturn("service unavailable");
+            } else {
+                when(resp.statusCode()).thenReturn(200);
+                when(resp.body()).thenReturn(mandsaurBody);
+            }
+            return resp;
+        });
+
+        AgmarknetMandiPriceProvider provider = new AgmarknetMandiPriceProvider(
+                repo, crops, sampleFallback, mapper, httpClient,
+                "FAKE_KEY", "https://example.test/mandi", 100, 5, 5, 0, "", "Mandsaur,Indore");
+
+        MandiRefreshResponse res = provider.refresh(null, null, null);
+        assertThat(res.success()).isFalse();
+        assertThat(res.fetchedCount()).isEqualTo(1);
+        assertThat(res.deletedOutOfScopeCount()).isEqualTo(0);
+        // Both Mandsaur row and previous Kolkata row are preserved
+        assertThat(db.stream().anyMatch(m -> m.getDistrict().equals("Mandsaur"))).isTrue();
+        assertThat(db.stream().anyMatch(m -> m.getDistrict().equals("Kolkata"))).isTrue();
     }
 }

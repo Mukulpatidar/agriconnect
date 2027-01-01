@@ -37,6 +37,7 @@ services:
       AGMARKNET_DEFAULT_STATE: ${AGMARKNET_DEFAULT_STATE:-}
       AGMARKNET_PAGE_SIZE: ${AGMARKNET_PAGE_SIZE:-1000}
       AGMARKNET_MAX_PAGES: ${AGMARKNET_MAX_PAGES:-30}
+      AGMARKNET_MARKETS: ${AGMARKNET_MARKETS:-Mandsaur,Indore,Ratlam,Neemuch,Kota,Udaipur,Pune,Mumbai,Jaora,Pipliya Mandi,Daloda,Bhopal,Delhi,Nashik,Ujjain,Dewas,Pratapgarh,Chittorgarh,Jhalawar,Shajapur,Khargone,Khandwa,Ahmednagar,Jalgaon,Azadpur,Vashi,Betul,Ahmedabad,Nagpur,Sehore,Vidisha,Agar Malwa,Dhar,Burhanpur,Harda,Bhilwara,Banswara,Surat,Rajkot}
     volumes:
       - uploads-data:/app/uploads
     ports: ["8080:8080"]

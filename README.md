@@ -231,8 +231,8 @@ mandi prices from the data.gov.in Agmarknet dataset (`resource/9ef84268-d588-465
   1. Sign up at https://data.gov.in/ and open your profile / API key section.
   2. Request/generate your free API key for the Open Government Data API.
   3. Add `DATA_GOV_IN_API_KEY=<your-key>` to your local `.env` (never commit `.env`).
-  4. Optionally set `AGMARKNET_DEFAULT_STATE` (e.g. `Madhya Pradesh`), `AGMARKNET_PAGE_SIZE`, and `AGMARKNET_MAX_PAGES`.
-- **Refresh schedule:** runs once daily at `07:30 IST` (`AGMARKNET_REFRESH_CRON`), or manually by an admin via `POST /api/admin/mandi-prices/refresh` (button available on `/admin`).
+  4. Optionally set `AGMARKNET_DEFAULT_STATE` (e.g. `Madhya Pradesh`), `AGMARKNET_PAGE_SIZE`, `AGMARKNET_MAX_PAGES`, and `AGMARKNET_MARKETS` (comma-separated district/market names; defaults to 39 nearby/key MP–Rajasthan–Maharashtra–Gujarat–Delhi mandis; set empty to fetch all India).
+- **Refresh schedule:** runs once daily at `07:30 IST` (`AGMARKNET_REFRESH_CRON`), or manually by an admin via `POST /api/admin/mandi-prices/refresh` (button available on `/admin`). When `AGMARKNET_MARKETS` is configured, each market/district is fetched via paginated `filters[district]` / `filters[market]` calls (with parent-district fallback for small markets like Pipliya Mandi/Daloda → Mandsaur), one failing mandi never stops the rest, and out-of-scope live rows are cleaned up after a fully successful refresh (sample rows are never touched).
 - **Upsert & safety:** records are upserted by `(mandi_name, crop_name, variety, price_date)` with `source="Agmarknet (data.gov.in)"`, keeping original `commodity_name` alongside the mapped crop catalog name. On API failure, previously saved data is kept intact and errors are logged without the API key.
 - **No-key fallback:** if `DATA_GOV_IN_API_KEY` is absent (or before the first live fetch), the app falls back to clearly labelled **`SAMPLE`** rows and never mixes sample rows with real rows.
 - **Stale flag:** rows whose `priceDate` is earlier than today (IST) are flagged `stale=true` and display *"Data may be delayed / पुराना डेटा हो सकता है"*.
