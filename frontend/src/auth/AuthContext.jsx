@@ -20,7 +20,8 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const onUnauthorized = () => {
       setUser(null)
-      setError('Your session expired. Please sign in again.')
+      const isHi = (localStorage.getItem('agriconnect.language') || 'hi') === 'hi'
+      setError(isHi ? 'आपका सत्र समाप्त हो गया है। कृपया फिर लॉग इन करें।' : 'Your session expired. Please sign in again.')
     }
     window.addEventListener('agriconnect:unauthorized', onUnauthorized)
     return () => window.removeEventListener('agriconnect:unauthorized', onUnauthorized)

@@ -30,7 +30,11 @@ const COPY = {
     history: 'Transaction history', paymentProgress: 'Payment progress',
     timeline: ['Draft', 'Agreed', 'In progress', 'Completed'],
     dates: 'Expected / payment due', termsMissing: 'Not specified', currency: '₹',
-    invalidPartner: 'Enter another valid user ID.'
+    invalidPartner: 'Enter another valid user ID.',
+    createError: 'Could not create the deal.',
+    saveConnError: 'Could not save this connection.',
+    removeConnError: 'Could not remove this connection.',
+    historyConnError: 'Could not load connection history.'
   },
   hi: {
     title: 'सौदे', loading: 'सौदे लोड हो रहे हैं…', empty: 'अभी कोई सौदा नहीं है। मैन्युअल या स्वीकार किए गए प्रस्ताव से बनाएँ।',
@@ -58,7 +62,11 @@ const COPY = {
     history: 'लेन-देन इतिहास', paymentProgress: 'भुगतान प्रगति',
     timeline: ['मसौदा', 'सहमत', 'जारी है', 'पूरा हुआ'],
     dates: 'अनुमानित / भुगतान अंतिम तारीख', termsMissing: 'निर्दिष्ट नहीं', currency: '₹',
-    invalidPartner: 'किसी दूसरे उपयोगकर्ता की सही ID दर्ज करें।'
+    invalidPartner: 'किसी दूसरे उपयोगकर्ता की सही ID दर्ज करें।',
+    createError: 'सौदा बनाया नहीं जा सका।',
+    saveConnError: 'संपर्क सहेजा नहीं जा सका।',
+    removeConnError: 'संपर्क हटाया नहीं जा सका।',
+    historyConnError: 'संपर्क का इतिहास लोड नहीं हो सका।'
   }
 }
 
@@ -105,7 +113,7 @@ function DealForm({ lang, user, offer, onCancel, onCreate, busy }) {
         })
       }
     } catch (error) {
-      setFormError(error.message || 'Could not create the deal.')
+      setFormError(error.message || c.createError)
     }
   }
 
@@ -290,8 +298,8 @@ export default function DealsPage({ lang, user, onShowHistory }) {
       formElement.reset()
       setRefresh(value => value + 1)
     } catch (requestError) {
-      setConnectionError(requestError.message || 'Could not save this connection.')
-      notifyToast('error', requestError.message || 'Could not save this connection.')
+      setConnectionError(requestError.message || c.saveConnError)
+      notifyToast('error', requestError.message || c.saveConnError)
     } finally {
       setBusy(false)
     }
@@ -307,8 +315,8 @@ export default function DealsPage({ lang, user, onShowHistory }) {
       setConnectionDeals(null)
       setRefresh(value => value + 1)
     } catch (requestError) {
-      setConnectionError(requestError.message || 'Could not remove this connection.')
-      notifyToast('error', requestError.message || 'Could not remove this connection.')
+      setConnectionError(requestError.message || c.removeConnError)
+      notifyToast('error', requestError.message || c.removeConnError)
     } finally {
       setBusy(false)
     }
@@ -320,7 +328,7 @@ export default function DealsPage({ lang, user, onShowHistory }) {
       const data = await client.get(`/api/connections/${connection.id}/deals`)
       setConnectionDeals({ connection, deals: data })
     } catch (requestError) {
-      setConnectionError(requestError.message || 'Could not load connection history.')
+      setConnectionError(requestError.message || c.historyConnError)
     }
   }
 

@@ -54,7 +54,9 @@ export function ToastViewport() {
     <div className={`toast toast-${toast.type || 'success'}`} role={toast.type === 'error' ? 'alert' : 'status'}>
       <Icon aria-hidden="true" size={20} />
       <span>{toast.message}</span>
-      <button type="button" className="toast-close" aria-label="Close notification" onClick={() => setToast(null)}>
+      <button type="button" className="toast-close"
+        aria-label={(localStorage.getItem('agriconnect.language') || 'hi') === 'hi' ? 'सूचना बंद करें' : 'Close notification'}
+        onClick={() => setToast(null)}>
         <X aria-hidden="true" size={18} />
       </button>
     </div>
@@ -74,7 +76,8 @@ export function EmptyState({ title, description, action, icon: Icon = Inbox }) {
 
 export function SkeletonGrid({ count = 3 }) {
   return (
-    <div className="skeleton-grid" aria-label="Loading">
+    <div className="skeleton-grid"
+      aria-label={(localStorage.getItem('agriconnect.language') || 'hi') === 'hi' ? 'लोड हो रहा है' : 'Loading'}>
       {Array.from({ length: count }, (_, index) => (
         <div className="skeleton-card" key={index}>
           <span className="skeleton-line skeleton-line-title" />

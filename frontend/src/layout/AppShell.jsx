@@ -87,7 +87,7 @@ export default function AppShell({ user, lang, onLanguageChange, onLogout, child
   return (
     <div className={`app-shell ${lang === 'hi' ? 'language-hi' : ''}`}>
       <header className="topbar">
-        <Link className="brand-link" to="/dashboard" aria-label="AgriConnect home" onClick={closeMenus}>
+        <Link className="brand-link" to="/dashboard" aria-label={lang === 'hi' ? 'AgriConnect होम' : 'AgriConnect home'} onClick={closeMenus}>
           <BrandMark />
           <span className="brand-name">AgriConnect<small>{c.tagline}</small></span>
         </Link>

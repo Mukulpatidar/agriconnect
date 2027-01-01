@@ -12,7 +12,7 @@ const COPY = {
     name: 'Name', account: 'Account', role: 'Role', district: 'District',
     verification: 'Verification', phone: 'Phone status', phoneVerified: 'Phone verified',
     phoneUnverified: 'Phone not verified', noUsers: 'No registered users yet.',
-    refreshMandi: 'Refresh mandi prices', refreshingMandi: 'Refreshing…',
+    refreshMandi: 'Refresh mandi prices', refreshingMandi: 'Refreshing…', refreshDone: 'Refresh complete.',
     FARMER: 'Farmer', BUYER: 'Buyer', TRANSPORT_PROVIDER: 'Transport provider', ADMIN: 'Administrator'
   },
   hi: {
@@ -23,7 +23,7 @@ const COPY = {
     name: 'नाम', account: 'खाता', role: 'भूमिका', district: 'जिला',
     verification: 'सत्यापन', phone: 'फोन स्थिति', phoneVerified: 'फोन सत्यापित',
     phoneUnverified: 'फोन सत्यापित नहीं', noUsers: 'अभी कोई पंजीकृत उपयोगकर्ता नहीं है।',
-    refreshMandi: 'मंडी भाव रिफ्रेश करें', refreshingMandi: 'रिफ्रेश हो रहा है…',
+    refreshMandi: 'मंडी भाव रिफ्रेश करें', refreshingMandi: 'रिफ्रेश हो रहा है…', refreshDone: 'रिफ्रेश पूरा हुआ।',
     FARMER: 'किसान', BUYER: 'खरीदार', TRANSPORT_PROVIDER: 'परिवहन प्रदाता', ADMIN: 'व्यवस्थापक'
   }
 }
@@ -44,8 +44,8 @@ export default function AdminPage({ lang }) {
     setMandiMessage('')
     try {
       const res = await client.post('/api/admin/mandi-prices/refresh', {})
-      setMandiMessage(res.message || 'Refresh complete.')
-      notifyToast(res.success ? 'success' : 'error', res.message || 'Refresh complete.')
+      setMandiMessage(res.message || c.refreshDone)
+      notifyToast(res.success ? 'success' : 'error', res.message || c.refreshDone)
     } catch (err) {
       setMandiMessage(err.message || c.error)
       notifyToast('error', err.message || c.error)

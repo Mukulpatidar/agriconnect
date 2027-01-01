@@ -109,7 +109,11 @@ const client = {
         reject(new ApiError(message, xhr.status))
       }
       xhr.onerror = () => {
-        reject(new ApiError('Network error during upload. Please try again.', 0))
+        const isHi = (localStorage.getItem('agriconnect.language') || 'hi') === 'hi'
+        reject(new ApiError(
+          isHi ? 'अपलोड के दौरान नेटवर्क त्रुटि। कृपया फिर कोशिश करें।' : 'Network error during upload. Please try again.',
+          0
+        ))
       }
       const formData = new FormData()
       formData.append('file', file)

@@ -968,3 +968,98 @@ a.metric-card:hover { color: var(--ink); border-color: #a9c2a4; transform: trans
   align-items: center;
   gap: 0.4rem;
 }
+
+/* Step 13: Hindi/English + 360px mobile & accessibility polish */
+html, body {
+  overflow-x: hidden;
+  font-size: 16px;
+}
+
+button,
+.button-primary,
+.button-outline,
+.secondary-button,
+.nav-link,
+.mobile-nav-link,
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  min-height: 44px;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #d97706;
+  outline-offset: 2px;
+}
+
+.marketplace-card,
+.mandi-price-card,
+.card,
+.detail-main-card,
+.seller-card,
+.responsive-table-wrap {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.responsive-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 640px) {
+  .shell-content {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+    padding-bottom: 5.5rem;
+  }
+
+  .grid,
+  .marketplace-filters,
+  .marketplace-form-grid,
+  .detail-layout,
+  .detail-facts,
+  .metric-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .public-topbar,
+  .topbar {
+    gap: 0.5rem;
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+
+  .public-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.4rem;
+  }
+
+  .otp-code-input {
+    width: 100%;
+    max-width: 12rem;
+  }
+
+  .mandi-price-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.35rem;
+  }
+
+  .mandi-price-grid strong {
+    font-size: 0.85rem;
+  }
+
+  .photo-preview-img {
+    width: 80px;
+    height: 80px;
+  }
+
+  .photo-preview-meta {
+    min-width: 0;
+  }
+}

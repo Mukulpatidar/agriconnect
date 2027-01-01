@@ -111,8 +111,17 @@ function MissingPage({ lang }) {
 
 function WorkspaceRoutes() {
   const { user, loading, logout, error } = useAuth()
-  const [lang, setLang] = useState(() => localStorage.getItem('agriconnect.language') || 'en')
+  const [lang, setLang] = useState(() => localStorage.getItem('agriconnect.language') || 'hi')
   const navigate = useNavigate()
+
+  // On login / profile load, user profile preferredLanguage wins
+  useEffect(() => {
+    if (user?.preferredLanguage) {
+      const profileLang = String(user.preferredLanguage).toLowerCase().startsWith('hi') ? 'hi' : 'en'
+      localStorage.setItem('agriconnect.language', profileLang)
+      setLang(profileLang)
+    }
+  }, [user?.id, user?.preferredLanguage])
 
   useEffect(() => {
     if (error) notifyToast('error', error)

@@ -38,7 +38,8 @@ const COPY = {
     noCompareMatch: 'No matching mandi modal price for the same crop and district yet.',
     listingLabel: 'Listing expected',
     reqLabel: 'Requirement target',
-    refresh: 'Reload'
+    refresh: 'Reload',
+    cropPh: 'Wheat, Soybean…', statePh: 'Madhya Pradesh', districtPh: 'Mandsaur', mandiPh: 'Daloda APMC'
   },
   hi: {
     eyebrow: 'संदर्भ भाव',
@@ -74,7 +75,8 @@ const COPY = {
     noCompareMatch: 'उसी फसल और जिले के लिए अभी कोई मंडी मॉडल भाव उपलब्ध नहीं है।',
     listingLabel: 'सूची अपेक्षित भाव',
     reqLabel: 'मांग लक्ष्य भाव',
-    refresh: 'फिर लोड करें'
+    refresh: 'फिर लोड करें',
+    cropPh: 'गेहूँ, सोयाबीन…', statePh: 'मध्य प्रदेश', districtPh: 'मंदसौर', mandiPh: 'दलौदा मंडी'
   }
 }
 
@@ -193,12 +195,12 @@ export default function MandiPricesPage({ user, lang = 'en' }) {
       <form className="card marketplace-filters" onSubmit={e => { e.preventDefault(); setApplied({ ...filters }) }}>
         <label>{c.crop}
           <span className="search-input-wrap"><Search size={16} aria-hidden="true" />
-            <input value={filters.crop} onChange={e => setFilters({ ...filters, crop: e.target.value })} placeholder="Wheat, Soybean…" />
+            <input value={filters.crop} onChange={e => setFilters({ ...filters, crop: e.target.value })} placeholder={c.cropPh} />
           </span>
         </label>
-        <label>{c.state}<input value={filters.state} onChange={e => setFilters({ ...filters, state: e.target.value })} placeholder="Madhya Pradesh" /></label>
-        <label>{c.district}<input value={filters.district} onChange={e => setFilters({ ...filters, district: e.target.value })} placeholder="Indore" /></label>
-        <label>{c.mandi}<input value={filters.mandi} onChange={e => setFilters({ ...filters, mandi: e.target.value })} placeholder="Indore Mandi" /></label>
+        <label>{c.state}<input value={filters.state} onChange={e => setFilters({ ...filters, state: e.target.value })} placeholder={c.statePh} /></label>
+        <label>{c.district}<input value={filters.district} onChange={e => setFilters({ ...filters, district: e.target.value })} placeholder={c.districtPh} /></label>
+        <label>{c.mandi}<input value={filters.mandi} onChange={e => setFilters({ ...filters, mandi: e.target.value })} placeholder={c.mandiPh} /></label>
         <div className="filter-actions">
           <button type="submit">{c.search}</button>
           <button type="button" className="secondary-button" onClick={() => {

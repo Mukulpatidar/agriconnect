@@ -22,7 +22,8 @@ const COPY = {
     clear: 'Clear', contact: 'Call', whatsapp: 'WhatsApp', offer: 'Make private offer',
     saveConnection: 'Save connection',     connectionSaved: 'Connection saved to your private list.', saved: 'Record saved.',
     saveError: 'Could not save this record.', actionError: 'Could not change record status.',
-    fieldError: 'Check the highlighted field.'
+    fieldError: 'Check the highlighted field.',
+    loadError: 'Could not load marketplace records.'
   },
   hi: {
     listings: 'फसल सूची', requirements: 'खरीदार की मांग', browse: 'देखें', mine: 'मेरे रिकॉर्ड',
@@ -39,7 +40,8 @@ const COPY = {
     clear: 'साफ करें', contact: 'कॉल', whatsapp: 'WhatsApp', offer: 'निजी प्रस्ताव भेजें',
     saveConnection: 'संपर्क सहेजें',     connectionSaved: 'संपर्क आपकी निजी सूची में सहेजा गया।', saved: 'रिकॉर्ड सहेजा गया।',
     saveError: 'रिकॉर्ड सहेजा नहीं जा सका।', actionError: 'रिकॉर्ड की स्थिति नहीं बदली जा सकी।',
-    fieldError: 'चिह्नित जानकारी जाँचें।'
+    fieldError: 'चिह्नित जानकारी जाँचें।',
+    loadError: 'मार्केटप्लेस रिकॉर्ड लोड नहीं हो सके।'
   }
 }
 
@@ -115,7 +117,7 @@ export default function MarketplacePage({ kind, lang, user }) {
         const data = await client.get(path)
         if (active) setResult(data)
       } catch (requestError) {
-        if (active) setError(requestError.message || 'Could not load marketplace records.')
+        if (active) setError(requestError.message || copy.loadError)
       } finally {
         if (active) setLoading(false)
       }
