@@ -29,4 +29,5 @@ public class AdminController {
    @RequestParam(required=false) String state,@RequestParam(required=false) String district,
    @RequestParam(required=false) String commodity){
   return mandi.refresh(state,district,commodity);}
+ @GetMapping("/admin/audit-logs") List<AdminAuditLogResponse> auditLogs(){return admin.recentAuditLogs();}
 }

@@ -13,6 +13,8 @@ const COPY = {
     verification: 'Verification', phone: 'Phone status', phoneVerified: 'Phone verified',
     phoneUnverified: 'Phone not verified', noUsers: 'No registered users yet.',
     refreshMandi: 'Refresh mandi prices', refreshingMandi: 'Refreshing…', refreshDone: 'Refresh complete.',
+    auditTitle: 'Recent admin audit logs', auditEmpty: 'No admin actions logged yet.',
+    auditAction: 'Action', auditTarget: 'Target', auditReason: 'Details', auditActor: 'Actor', auditTime: 'Time',
     FARMER: 'Farmer', BUYER: 'Buyer', TRANSPORT_PROVIDER: 'Transport provider', ADMIN: 'Administrator'
   },
   hi: {
@@ -24,6 +26,8 @@ const COPY = {
     verification: 'सत्यापन', phone: 'फोन स्थिति', phoneVerified: 'फोन सत्यापित',
     phoneUnverified: 'फोन सत्यापित नहीं', noUsers: 'अभी कोई पंजीकृत उपयोगकर्ता नहीं है।',
     refreshMandi: 'मंडी भाव रिफ्रेश करें', refreshingMandi: 'रिफ्रेश हो रहा है…', refreshDone: 'रिफ्रेश पूरा हुआ।',
+    auditTitle: 'हाल के व्यवस्थापक ऑडिट लॉग', auditEmpty: 'अभी कोई व्यवस्थापक कार्रवाई दर्ज नहीं हुई है।',
+    auditAction: 'कार्रवाई', auditTarget: 'लक्ष्य', auditReason: 'विवरण', auditActor: 'व्यवस्थापक', auditTime: 'समय',
     FARMER: 'किसान', BUYER: 'खरीदार', TRANSPORT_PROVIDER: 'परिवहन प्रदाता', ADMIN: 'व्यवस्थापक'
   }
 }
@@ -32,6 +36,7 @@ export default function AdminPage({ lang }) {
   const c = COPY[lang] || COPY.en
   const [users, setUsers] = useState([])
   const [stats, setStats] = useState(null)
+  const [auditLogs, setAuditLogs] = useState([])
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -58,11 +63,16 @@ export default function AdminPage({ lang }) {
     let active = true
     setLoading(true)
     setError('')
-    Promise.all([client.get('/api/admin/users'), client.get('/api/admin/stats')])
-      .then(([userData, statData]) => {
+    Promise.all([
+      client.get('/api/admin/users'),
+      client.get('/api/admin/stats'),
+      client.get('/api/admin/audit-logs').catch(() => [])
+    ])
+      .then(([userData, statData, auditData]) => {
         if (!active) return
         setUsers(userData)
         setStats(statData)
+        setAuditLogs(Array.isArray(auditData) ? auditData : [])
       })
       .catch(requestError => {
         if (active) setError(requestError.message || c.error)
@@ -132,6 +142,33 @@ export default function AdminPage({ lang }) {
                     <td>{user.district || '—'}</td>
                     <td><StatusBadge value={user.verificationStatus} lang={lang} /></td>
                     <td>{user.phoneVerified ? c.phoneVerified : c.phoneUnverified}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+      <section className="admin-table-card">
+        <div className="table-heading">
+          <div><h2>{c.auditTitle}</h2></div>
+        </div>
+        {auditLogs.length === 0 ? (
+          <EmptyState title={c.auditEmpty} icon={ShieldCheck} />
+        ) : (
+          <div className="responsive-table-wrap">
+            <table className="admin-table">
+              <thead><tr>
+                <th>{c.auditAction}</th><th>{c.auditTarget}</th><th>{c.auditReason}</th><th>{c.auditActor}</th><th>{c.auditTime}</th>
+              </tr></thead>
+              <tbody>
+                {auditLogs.map(log => (
+                  <tr key={log.id}>
+                    <td><b>{log.action}</b></td>
+                    <td>{log.targetType} #{log.targetId ?? '—'}</td>
+                    <td>{log.reason || '—'}</td>
+                    <td>{log.actorName || '—'}</td>
+                    <td>{log.createdAt ? String(log.createdAt).replace('T', ' ').slice(0, 19) : '—'}</td>
                   </tr>
                 ))}
               </tbody>

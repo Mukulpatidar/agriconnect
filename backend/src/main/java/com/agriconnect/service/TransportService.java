@@ -50,7 +50,7 @@ public class TransportService {
   b.setPickupLocation(r.pickupLocation());b.setDeliveryLocation(r.deliveryLocation());
   b.setBookingDate(r.bookingDate());b.setAgreedCost(r.agreedCost());
   return TransportBookingResponse.from(bookings.save(b));}
- public List<TransportBookingResponse> myBookings(){
+ @Transactional(readOnly=true) public List<TransportBookingResponse> myBookings(){
   User me=current.require();
   return bookings.findByBookedByIdOrProviderId(me.getId(),me.getId())
    .stream().map(TransportBookingResponse::from).toList();}

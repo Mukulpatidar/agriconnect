@@ -157,6 +157,8 @@ public final class Dtos {
  public record ReportRequest(@NotBlank String targetType,Long targetId,@NotBlank String reason){}
  public record ReportResponse(Long id,String reporterName,String targetType,Long targetId,String reason,ReportStatus status){
    public static ReportResponse from(Report r){return new ReportResponse(r.getId(),r.getReporter().getName(),r.getTargetType(),r.getTargetId(),r.getReason(),r.getStatus());}}
+ public record AdminAuditLogResponse(Long id,Long actorId,String actorName,String action,String targetType,Long targetId,String reason,LocalDateTime createdAt){
+   public static AdminAuditLogResponse from(AdminAuditLog a){return new AdminAuditLogResponse(a.getId(),a.getActor().getId(),a.getActor().getName(),a.getAction(),a.getTargetType(),a.getTargetId(),a.getReason(),a.getCreatedAt());}}
  public record OtpRequest(@NotBlank @Pattern(regexp="^[6-9]\\d{9}$") String mobile){}
  public record OtpVerifyRequest(@NotBlank @Pattern(regexp="^[6-9]\\d{9}$") String mobile,@NotBlank String otp){}
  public record OtpResponse(String message,String devOtpNote){}

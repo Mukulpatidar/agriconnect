@@ -5,10 +5,12 @@
 Built from the project blueprint: `agriculture_startup_complete_project_blueprint.pdf` (v1.0, 28 Dec 2026).
 The name "AgriConnect" is a temporary working title; no final brand has been selected.
 
-> **Honest status:** This is a portfolio / pre-launch project built to the blueprint, running on
-> **seeded sample (demo) data**. It is not a live startup, has no real users, and mandi prices shown
-> are sample data — not live prices. It is designed so it can evolve into a real hyperlocal pilot
-> later (see `PUBLISH_ROADMAP.md`).
+> **Honest status:** This is a pre-launch / portfolio project built strictly to `blueprint.pdf`.
+> Core marketplace, photo upload, matching, private offers, dual-confirmed deals, farm management,
+> transport, admin audit logs, and **live Agmarknet (`data.gov.in`) mandi prices** (when
+> `DATA_GOV_IN_API_KEY` is configured) work end-to-end. Mobile OTP is provider-ready (dev console
+> only; live SMS requires an MSG91/Twilio + India DLT account). It is not publicly deployed and has
+> no real-user traction claims.
 
 ## What it does
 
@@ -203,7 +205,7 @@ Full examples in [`api.http`](api.http).
 | Connections / history | `POST/GET/DELETE /api/connections...`, `GET /api/connections/{id}/deals`, `GET /api/history/mine` |
 | Farm (farmer only) | `POST/GET /api/farm/crop-seasons...`, `GET /api/farm/summary`, `POST/GET/PUT/DELETE .../expenses`, `POST/GET .../sales`, `GET .../summary`, `POST/GET .../fertilizers`, `POST/GET .../treatments`, `POST /api/farm/voice-expense/parse` |
 | Transport | `GET/POST /api/transport/vehicles`, `POST /api/transport/estimate`, `POST/GET /api/transport/bookings...` |
-| Admin / catalog / reports | `GET /api/admin/stats|users|reports`, `PATCH /api/admin/...`, `GET /api/crops`, `POST /api/reports` |
+| Admin / catalog / reports | `GET /api/admin/stats|users|reports|audit-logs`, `POST /api/admin/mandi-prices/refresh`, `PATCH /api/admin/...`, `GET /api/crops`, `POST /api/reports` |
 | Health | `GET /actuator/health` |
 
 ## Mobile OTP configuration (dev vs production SMS)
@@ -282,8 +284,12 @@ Status labels follow the PDF exactly.
   from env, Bean Validation on inputs, ownership/participant checks on private records.
 - Phone verification is shown separately from business verification; nobody is labelled "verified"
   unless an admin sets it after real checks.
-- TODO before public launch: OTP rate limiting + real SMS provider, login rate limiting, photo
-  upload scanning/storage, audit log persistence. See `PUBLISH_ROADMAP.md`.
+- TODO before public launch:
+  - Set GitHub repository default branch to `main` (**Settings → General → Default branch**).
+  - Provision **MSG91/Twilio + India DLT** (`SMS_PROVIDER`, `SMS_API_KEY`, `SMS_SENDER_ID`, `SMS_TEMPLATE_ID`) for live SMS OTP and wire HTTP dispatch in `SmsOtpProvider`.
+  - Add HTTPS hosting, automated MySQL backups, error monitoring, and S3/Cloudinary storage behind `FileStorageService`.
+  - Publish Privacy Policy & Terms disclaimer (platform facilitates contact only; does not guarantee quality/payment).
+  - Complete hyperlocal pilot validation (1 district, 2 crops, manually onboarded farmers + buyers) before opening publicly.
 
 ## Screenshots
 
